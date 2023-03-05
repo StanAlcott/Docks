@@ -1,0 +1,20 @@
+{
+  "name": "metaverse-contracts",
+  "version": "1.0.0",
+  "description": "Smart contracts for metaverse blockchain platform",
+  "scripts": {
+    "compile": "truffle compile",
+    "migrate": "truffle migrate",
+    "test": "truffle test",
+    "deploy": "truffle migrate --network development"
+  },
+  "dependencies": {
+    "@openzeppelin/contracts": "^4.9.0",
+    "@truffle/hdwallet-provider": "^2.1.0",
+    "truffle": "^5.8.0",
+    "web3": "^1.8.0"
+  },
+  "devDependencies": {
+    "@openzeppelin/test-helpers": "^0.5.16"
+  }
+}
