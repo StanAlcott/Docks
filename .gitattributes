@@ -1,0 +1,89 @@
+# Auto detect text files and perform LF normalization
+* text=auto
+
+# Source code
+*.js text eol=lf
+*.ts text eol=lf
+*.jsx text eol=lf
+*.tsx text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.scss text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.sol text eol=lf
+
+# Configuration files
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.ini text eol=lf
+*.cfg text eol=lf
+*.conf text eol=lf
+
+# Shell scripts
+*.sh text eol=lf
+*.bash text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.zip binary
+*.tar binary
+*.gz binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.otf binary
+
+# Archives
+*.7z binary
+*.bz2 binary
+*.rar binary
+*.tar.gz binary
+*.tar.bz2 binary
+*.xz binary
+
+# Video files
+*.mp4 binary
+*.mov binary
+*.avi binary
+*.wmv binary
+*.flv binary
+
+# Audio files
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.m4a binary
+
+# 3D model files
+*.gltf text eol=lf
+*.glb binary
+*.obj text eol=lf
+*.mtl text eol=lf
+*.fbx binary
+*.blend binary
+
+# Package manager files
+package-lock.json -diff
+yarn.lock -diff
+
+# Generated files
+*.min.js -diff
+*.bundle.js -diff
+*.d.ts linguist-generated
+
+# Language overrides
+*.md linguist-detectable
+*.json linguist-detectable
+*.yml linguist-detectable
+*.yaml linguist-detectable
+
+# Merge settings
+*.md merge=union
