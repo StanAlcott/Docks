@@ -1,223 +1,124 @@
 const express = require('express');
-const { body, validationResult } = require('express-validator');
-const authService = require('../services/authService');
-const logger = require('../utils/logger');
-
 const router = express.Router();
+const { body } = require('express-validator');
+const authController = require('../controllers/authController');
+const { authenticateToken, authenticateWallet, rateLimit } = require('../middleware/auth');
 
-/**
- * @route POST /api/auth/nonce
- * @desc Generate nonce for wallet authentication
- * @access Public
- */
-router.post('/nonce', [
-  body('walletAddress').isEthereumAddress().withMessage('Invalid wallet address')
-], async (req, res) => {
-  try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        error: 'Validation Error',
-        details: errors.array()
-      });
-    }
+// Rate limiting for auth routes
+const authRateLimit = rateLimit(15 * 60 * 1000, 5); // 5 requests per 15 minutes
 
-    const { walletAddress } = req.body;
-    const nonce = authService.generateNonce(walletAddress);
-
-    res.json({
-      success: true,
-      nonce,
-      message: `Please sign this message with your wallet: "Welcome to Metaverse! Please sign this message to authenticate.\\n\\nNonce: ${nonce}"`
-    });
-  } catch (error) {
-    logger.error('Generate nonce error:', error);
-    res.status(500).json({
-      error: 'Internal Server Error',
-      message: 'Failed to generate nonce'
-    });
-  }
-});
-
-/**
- * @route POST /api/auth/wallet
- * @desc Authenticate user with wallet signature
- * @access Public
- */
-router.post('/wallet', [
-  body('walletAddress').isEthereumAddress().withMessage('Invalid wallet address'),
-  body('signature').notEmpty().withMessage('Signature is required'),
-  body('nonce').notEmpty().withMessage('Nonce is required')
-], async (req, res) => {
-  try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        error: 'Validation Error',
-        details: errors.array()
-      });
-    }
-
-    const { walletAddress, signature, nonce } = req.body;
-    
-    const result = await authService.authenticateWithWallet(
-      walletAddress,
-      signature,
-      nonce
-    );
-
-    res.json({
-      success: true,
-      user: result.user,
-      token: result.token,
-      message: 'Authentication successful'
-    });
-  } catch (error) {
-    logger.error('Wallet authentication error:', error);
-    
-    if (error.message === 'Invalid signature') {
-      return res.status(401).json({
-        error: 'Authentication Failed',
-        message: 'Invalid signature'
-      });
-    }
-
-    res.status(500).json({
-      error: 'Internal Server Error',
-      message: 'Authentication failed'
-    });
-  }
-});
-
-/**
- * @route POST /api/auth/register
- * @desc Register new user with additional information
- * @access Public
- */
+// @route   POST /api/v1/auth/register
+// @desc    Register a new user
+// @access  Public
 router.post('/register', [
-  body('walletAddress').isEthereumAddress().withMessage('Invalid wallet address'),
-  body('username').optional().isLength({ min: 3, max: 30 }).withMessage('Username must be 3-30 characters'),
-  body('email').optional().isEmail().withMessage('Invalid email format'),
-  body('avatar').optional().isURL().withMessage('Invalid avatar URL')
-], async (req, res) => {
-  try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        error: 'Validation Error',
-        details: errors.array()
-      });
-    }
+  authRateLimit,
+  body('username')
+    .isLength({ min: 3, max: 30 })
+    .withMessage('Username must be between 3 and 30 characters')
+    .matches(/^[a-zA-Z0-9_]+$/)
+    .withMessage('Username can only contain letters, numbers, and underscores'),
+  body('email')
+    .isEmail()
+    .withMessage('Please provide a valid email'),
+  body('password')
+    .isLength({ min: 6 })
+    .withMessage('Password must be at least 6 characters long'),
+  body('walletAddress')
+    .matches(/^0x[a-fA-F0-9]{40}$/)
+    .withMessage('Please provide a valid wallet address')
+], authController.register);
 
-    const { walletAddress, ...userData } = req.body;
-    
-    const user = await authService.registerUser(walletAddress, userData);
-    const token = authService.generateToken(user);
+// @route   POST /api/v1/auth/login
+// @desc    Login user
+// @access  Public
+router.post('/login', [
+  authRateLimit,
+  body('email')
+    .isEmail()
+    .withMessage('Please provide a valid email'),
+  body('password')
+    .notEmpty()
+    .withMessage('Password is required')
+], authController.login);
 
-    res.status(201).json({
-      success: true,
-      user: {
-        id: user._id,
-        walletAddress: user.walletAddress,
-        username: user.username,
-        avatar: user.avatar,
-        identity: user.identity,
-        stats: user.stats
-      },
-      token,
-      message: 'User registered successfully'
-    });
-  } catch (error) {
-    logger.error('User registration error:', error);
-    
-    if (error.message === 'User already exists') {
-      return res.status(409).json({
-        error: 'Conflict',
-        message: 'User already exists'
-      });
-    }
+// @route   POST /api/v1/auth/wallet-login
+// @desc    Login with wallet signature
+// @access  Public
+router.post('/wallet-login', [
+  authRateLimit,
+  authenticateWallet
+], authController.walletLogin);
 
-    if (error.message === 'Username already taken') {
-      return res.status(409).json({
-        error: 'Conflict',
-        message: 'Username already taken'
-      });
-    }
-
-    res.status(500).json({
-      error: 'Internal Server Error',
-      message: 'Registration failed'
-    });
-  }
-});
-
-/**
- * @route POST /api/auth/refresh
- * @desc Refresh JWT token
- * @access Public
- */
+// @route   POST /api/v1/auth/refresh
+// @desc    Refresh access token
+// @access  Public
 router.post('/refresh', [
-  body('token').notEmpty().withMessage('Token is required')
-], async (req, res) => {
-  try {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        error: 'Validation Error',
-        details: errors.array()
-      });
-    }
+  body('refreshToken')
+    .notEmpty()
+    .withMessage('Refresh token is required')
+], authController.refreshToken);
 
-    const { token } = req.body;
-    const newToken = await authService.refreshToken(token);
+// @route   POST /api/v1/auth/logout
+// @desc    Logout user
+// @access  Private
+router.post('/logout', authenticateToken, authController.logout);
 
-    res.json({
-      success: true,
-      token: newToken,
-      message: 'Token refreshed successfully'
-    });
-  } catch (error) {
-    logger.error('Token refresh error:', error);
-    
-    res.status(401).json({
-      error: 'Unauthorized',
-      message: 'Invalid or expired token'
-    });
-  }
-});
+// @route   POST /api/v1/auth/forgot-password
+// @desc    Send password reset email
+// @access  Public
+router.post('/forgot-password', [
+  authRateLimit,
+  body('email')
+    .isEmail()
+    .withMessage('Please provide a valid email')
+], authController.forgotPassword);
 
-/**
- * @route GET /api/auth/verify
- * @desc Verify JWT token
- * @access Private
- */
-router.get('/verify', async (req, res) => {
-  try {
-    const authHeader = req.headers.authorization;
-    
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({
-        error: 'Unauthorized',
-        message: 'No token provided'
-      });
-    }
+// @route   POST /api/v1/auth/reset-password
+// @desc    Reset password
+// @access  Public
+router.post('/reset-password', [
+  authRateLimit,
+  body('token')
+    .notEmpty()
+    .withMessage('Reset token is required'),
+  body('password')
+    .isLength({ min: 6 })
+    .withMessage('Password must be at least 6 characters long')
+], authController.resetPassword);
 
-    const token = authHeader.substring(7);
-    const user = await authService.verifyUserToken(token);
+// @route   GET /api/v1/auth/me
+// @desc    Get current user
+// @access  Private
+router.get('/me', authenticateToken, authController.getMe);
 
-    res.json({
-      success: true,
-      user,
-      message: 'Token is valid'
-    });
-  } catch (error) {
-    logger.error('Token verification error:', error);
-    
-    res.status(401).json({
-      error: 'Unauthorized',
-      message: 'Invalid or expired token'
-    });
-  }
-});
+// @route   PUT /api/v1/auth/change-password
+// @desc    Change user password
+// @access  Private
+router.put('/change-password', [
+  authenticateToken,
+  body('currentPassword')
+    .notEmpty()
+    .withMessage('Current password is required'),
+  body('newPassword')
+    .isLength({ min: 6 })
+    .withMessage('New password must be at least 6 characters long')
+], authController.changePassword);
+
+// @route   POST /api/v1/auth/verify-email
+// @desc    Verify email address
+// @access  Public
+router.post('/verify-email', [
+  body('token')
+    .notEmpty()
+    .withMessage('Verification token is required')
+], authController.verifyEmail);
+
+// @route   POST /api/v1/auth/resend-verification
+// @desc    Resend email verification
+// @access  Private
+router.post('/resend-verification', [
+  authenticateToken,
+  authRateLimit
+], authController.resendVerification);
 
 module.exports = router;
