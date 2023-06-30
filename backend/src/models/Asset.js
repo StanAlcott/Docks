@@ -1,62 +1,52 @@
 const mongoose = require('mongoose');
+const { AssetType } = require('../../utils/constants');
 
-const assetSchema = new mongoose.Schema({
-  tokenId: {
-    type: Number,
-    required: true,
-    unique: true
-  },
-  contractAddress: {
-    type: String,
-    required: true,
-    lowercase: true
-  },
-  owner: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
-  },
-  creator: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: 'User',
-    required: true
-  },
-  type: {
-    type: String,
-    enum: ['LAND', 'BUILDING', 'AVATAR', 'ITEM', 'WEAPON', 'VEHICLE', 'DECORATION'],
-    required: true
-  },
+const AssetSchema = new mongoose.Schema({
   name: {
     type: String,
-    required: true,
+    required: [true, 'Please provide an asset name'],
     trim: true,
-    maxlength: 100
+    maxlength: [100, 'Asset name cannot be more than 100 characters']
   },
   description: {
     type: String,
-    required: true,
-    maxlength: 1000
+    required: [true, 'Please provide an asset description'],
+    trim: true,
+    maxlength: [1000, 'Asset description cannot be more than 1000 characters']
+  },
+  type: {
+    type: String,
+    enum: Object.values(AssetType),
+    required: [true, 'Please provide an asset type']
+  },
+  owner: {
+    type: mongoose.Schema.ObjectId,
+    ref: 'User',
+    required: [true, 'Asset must have an owner']
+  },
+  creator: {
+    type: mongoose.Schema.ObjectId,
+    ref: 'User',
+    required: [true, 'Asset must have a creator']
   },
   image: {
     url: {
       type: String,
-      required: true
+      required: [true, 'Please provide an image URL']
     },
     ipfsHash: {
       type: String,
-      required: true
+      required: [true, 'Please provide an IPFS hash']
     },
-    thumbnail: String
+    thumbnail: String,
+    metadata: {
+      width: Number,
+      height: Number,
+      size: Number,
+      format: String
+    }
   },
   metadata: {
-    ipfsHash: {
-      type: String,
-      required: true
-    },
-    attributes: [{
-      trait_type: String,
-      value: mongoose.Schema.Types.Mixed
-    }],
     properties: {
       rarity: {
         type: Number,
@@ -66,121 +56,62 @@ const assetSchema = new mongoose.Schema({
       },
       value: {
         type: Number,
+        min: 0,
         default: 0
       },
-      dimensions: {
-        width: Number,
-        height: Number,
-        depth: Number
+      durability: {
+        type: Number,
+        min: 0,
+        max: 100,
+        default: 100
       },
-      colors: [String],
-      materials: [String],
-      animations: [String]
-    }
-  },
-  location: {
-    world: {
-      type: String,
-      default: 'default'
-    },
-    coordinates: {
-      x: Number,
-      y: Number,
-      z: Number
-    },
-    rotation: {
-      x: Number,
-      y: Number,
-      z: Number
-    },
-    scale: {
-      x: Number,
-      y: Number,
-      z: Number
-    }
-  },
-  market: {
-    isListed: {
-      type: Boolean,
-      default: false
-    },
-    price: {
-      type: Number,
-      default: 0
-    },
-    currency: {
-      type: String,
-      default: 'ETH'
-    },
-    listingDate: Date,
-    auction: {
-      isAuction: {
-        type: Boolean,
-        default: false
-      },
-      startPrice: Number,
-      reservePrice: Number,
-      endTime: Date,
-      bids: [{
-        bidder: {
-          type: mongoose.Schema.Types.ObjectId,
-          ref: 'User'
-        },
-        amount: Number,
-        timestamp: {
-          type: Date,
-          default: Date.now
-        }
-      }],
-      highestBid: {
-        bidder: {
-          type: mongoose.Schema.Types.ObjectId,
-          ref: 'User'
-        },
-        amount: Number,
-        timestamp: Date
+      power: {
+        type: Number,
+        min: 0,
+        default: 0
       }
-    }
+    },
+    attributes: [{
+      trait_type: String,
+      value: mongoose.Schema.Types.Mixed
+    }],
+    external_url: String,
+    animation_url: String,
+    background_color: String,
+    youtube_url: String
   },
-  permissions: {
-    isTradeable: {
-      type: Boolean,
-      default: true
-    },
-    isTransferable: {
-      type: Boolean,
-      default: true
-    },
-    isResellable: {
-      type: Boolean,
-      default: true
-    },
-    royalty: {
-      type: Number,
-      default: 0,
-      max: 100
-    }
-  },
-  history: [{
-    action: {
+  blockchain: {
+    contractAddress: String,
+    tokenId: String,
+    network: {
       type: String,
-      enum: ['MINTED', 'TRANSFERRED', 'LISTED', 'SOLD', 'CANCELLED', 'AUCTION_STARTED', 'AUCTION_ENDED']
+      enum: ['ethereum', 'polygon', 'bsc', 'arbitrum', 'optimism'],
+      default: 'ethereum'
     },
-    from: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
-    },
-    to: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User'
-    },
-    price: Number,
     transactionHash: String,
-    timestamp: {
-      type: Date,
-      default: Date.now
-    }
+    blockNumber: Number
+  },
+  tags: [{
+    type: String,
+    trim: true
   }],
+  isTradable: {
+    type: Boolean,
+    default: true
+  },
+  isListed: {
+    type: Boolean,
+    default: false
+  },
+  listingPrice: {
+    type: Number,
+    min: 0
+  },
+  listingCurrency: {
+    type: String,
+    enum: ['ETH', 'USDC', 'USDT', 'DAI', 'WETH'],
+    default: 'ETH'
+  },
   stats: {
     views: {
       type: Number,
@@ -190,220 +121,155 @@ const assetSchema = new mongoose.Schema({
       type: Number,
       default: 0
     },
-    shares: {
-      type: Number,
-      default: 0
-    },
     trades: {
       type: Number,
       default: 0
     }
   },
-  tags: [{
+  status: {
     type: String,
-    trim: true,
-    lowercase: true
-  }],
-  isActive: {
-    type: Boolean,
-    default: true
+    enum: ['active', 'inactive', 'banned', 'deleted'],
+    default: 'active'
+  },
+  createdAt: {
+    type: Date,
+    default: Date.now
+  },
+  updatedAt: {
+    type: Date,
+    default: Date.now
   }
 }, {
-  timestamps: true
+  timestamps: true,
+  toJSON: { virtuals: true },
+  toObject: { virtuals: true }
 });
 
-// Indexes for better performance
-assetSchema.index({ tokenId: 1, contractAddress: 1 });
-assetSchema.index({ owner: 1 });
-assetSchema.index({ creator: 1 });
-assetSchema.index({ type: 1 });
-assetSchema.index({ 'market.isListed': 1 });
-assetSchema.index({ 'market.price': 1 });
-assetSchema.index({ 'metadata.properties.rarity': -1 });
-assetSchema.index({ tags: 1 });
-assetSchema.index({ createdAt: -1 });
+// Indexes
+AssetSchema.index({ name: 'text', description: 'text', tags: 'text' });
+AssetSchema.index({ owner: 1 });
+AssetSchema.index({ creator: 1 });
+AssetSchema.index({ type: 1 });
+AssetSchema.index({ 'blockchain.contractAddress': 1, 'blockchain.tokenId': 1 });
+AssetSchema.index({ createdAt: -1 });
+AssetSchema.index({ 'stats.views': -1 });
+AssetSchema.index({ 'stats.favorites': -1 });
+AssetSchema.index({ isListed: 1, listingPrice: 1 });
 
-// Text search index
-assetSchema.index({
-  name: 'text',
-  description: 'text',
-  tags: 'text'
+// Virtual for formatted price
+AssetSchema.virtual('formattedPrice').get(function() {
+  if (this.isListed && this.listingPrice) {
+    return `${this.listingPrice} ${this.listingCurrency}`;
+  }
+  return null;
 });
 
-// Virtual for asset URL
-assetSchema.virtual('assetUrl').get(function() {
-  return `/api/assets/${this.tokenId}`;
-});
-
-// Virtual for market URL
-assetSchema.virtual('marketUrl').get(function() {
-  return `/api/marketplace/${this._id}`;
+// Virtual for rarity level
+AssetSchema.virtual('rarityLevel').get(function() {
+  const rarity = this.metadata.properties.rarity;
+  if (rarity >= 90) return 'Legendary';
+  if (rarity >= 80) return 'Epic';
+  if (rarity >= 70) return 'Rare';
+  if (rarity >= 50) return 'Uncommon';
+  return 'Common';
 });
 
 // Pre-save middleware
-assetSchema.pre('save', function(next) {
-  // Update listing date when asset is listed
-  if (this.isModified('market.isListed') && this.market.isListed) {
-    this.market.listingDate = new Date();
-  }
-  
-  // Update auction end time
-  if (this.isModified('market.auction.isAuction') && this.market.auction.isAuction) {
-    if (!this.market.auction.endTime) {
-      this.market.auction.endTime = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days default
-    }
-  }
-  
+AssetSchema.pre('save', function(next) {
+  this.updatedAt = Date.now();
   next();
 });
 
-// Instance methods
-assetSchema.methods.addToHistory = function(action, from, to, price, transactionHash) {
-  this.history.push({
-    action,
-    from,
-    to,
-    price,
-    transactionHash,
-    timestamp: new Date()
-  });
-  
-  if (action === 'SOLD') {
-    this.stats.trades += 1;
-  }
-  
-  return this.save();
-};
-
-assetSchema.methods.incrementViews = function() {
-  this.stats.views += 1;
-  return this.save();
-};
-
-assetSchema.methods.incrementFavorites = function() {
-  this.stats.favorites += 1;
-  return this.save();
-};
-
-assetSchema.methods.decrementFavorites = function() {
-  this.stats.favorites = Math.max(0, this.stats.favorites - 1);
-  return this.save();
-};
-
-assetSchema.methods.addBid = function(bidder, amount) {
-  if (!this.market.auction.isAuction) {
-    throw new Error('Asset is not in auction mode');
-  }
-  
-  if (new Date() >= this.market.auction.endTime) {
-    throw new Error('Auction has ended');
-  }
-  
-  if (amount <= this.market.auction.highestBid?.amount || 0) {
-    throw new Error('Bid amount must be higher than current highest bid');
-  }
-  
-  this.market.auction.bids.push({
-    bidder,
-    amount,
-    timestamp: new Date()
-  });
-  
-  this.market.auction.highestBid = {
-    bidder,
-    amount,
-    timestamp: new Date()
-  };
-  
-  return this.save();
-};
-
-assetSchema.methods.endAuction = function() {
-  this.market.auction.isAuction = false;
-  if (this.market.auction.highestBid) {
-    this.owner = this.market.auction.highestBid.bidder;
-    this.market.price = this.market.auction.highestBid.amount;
-    this.market.isListed = false;
-    
-    this.addToHistory(
-      'AUCTION_ENDED',
-      this.owner,
-      this.market.auction.highestBid.bidder,
-      this.market.auction.highestBid.amount
-    );
-  }
-  
-  return this.save();
-};
-
 // Static methods
-assetSchema.statics.findByTokenId = function(tokenId, contractAddress) {
-  return this.findOne({ tokenId, contractAddress });
+AssetSchema.statics.findByOwner = function(ownerId) {
+  return this.find({ owner: ownerId, status: 'active' }).populate('creator', 'username avatar');
 };
 
-assetSchema.statics.findByOwner = function(ownerId) {
-  return this.find({ owner: ownerId, isActive: true });
+AssetSchema.statics.findByCreator = function(creatorId) {
+  return this.find({ creator: creatorId, status: 'active' }).populate('owner', 'username avatar');
 };
 
-assetSchema.statics.findByCreator = function(creatorId) {
-  return this.find({ creator: creatorId, isActive: true });
-};
-
-assetSchema.statics.findListed = function(options = {}) {
-  const query = { 'market.isListed': true, isActive: true };
-  
-  if (options.type) {
-    query.type = options.type;
-  }
-  
-  if (options.minPrice) {
-    query['market.price'] = { $gte: options.minPrice };
-  }
-  
-  if (options.maxPrice) {
-    query['market.price'] = { ...query['market.price'], $lte: options.maxPrice };
-  }
+AssetSchema.statics.findListed = function(options = {}) {
+  const query = { isListed: true, status: 'active' };
+  if (options.type) query.type = options.type;
+  if (options.minPrice) query.listingPrice = { $gte: options.minPrice };
+  if (options.maxPrice) query.listingPrice = { ...query.listingPrice, $lte: options.maxPrice };
+  if (options.currency) query.listingCurrency = options.currency;
   
   return this.find(query)
     .populate('owner', 'username avatar')
     .populate('creator', 'username avatar')
-    .sort(options.sort || { createdAt: -1 })
-    .limit(options.limit || 20);
+    .sort({ createdAt: -1 });
 };
 
-assetSchema.statics.searchAssets = function(searchTerm, options = {}) {
+AssetSchema.statics.search = function(searchTerm, options = {}) {
   const query = {
-    $text: { $search: searchTerm },
-    isActive: true
+    status: 'active',
+    $text: { $search: searchTerm }
   };
   
-  if (options.type) {
-    query.type = options.type;
-  }
+  if (options.type) query.type = options.type;
+  if (options.owner) query.owner = options.owner;
+  if (options.creator) query.creator = options.creator;
   
   return this.find(query, { score: { $meta: 'textScore' } })
     .sort({ score: { $meta: 'textScore' } })
     .populate('owner', 'username avatar')
-    .populate('creator', 'username avatar')
-    .limit(options.limit || 20);
-};
-
-assetSchema.statics.getFeaturedAssets = function(limit = 10) {
-  return this.find({ isActive: true })
-    .sort({ 'stats.views': -1, 'stats.favorites': -1, 'metadata.properties.rarity': -1 })
-    .limit(limit)
-    .populate('owner', 'username avatar')
     .populate('creator', 'username avatar');
 };
 
-// Transform output
-assetSchema.set('toJSON', {
-  virtuals: true,
-  transform: function(doc, ret) {
-    delete ret.__v;
-    delete ret._id;
-    return ret;
-  }
-});
+// Instance methods
+AssetSchema.methods.incrementViews = function() {
+  this.stats.views += 1;
+  return this.save();
+};
 
-module.exports = mongoose.model('Asset', assetSchema);
+AssetSchema.methods.toggleFavorite = async function(userId) {
+  const User = mongoose.model('User');
+  const user = await User.findById(userId);
+  
+  if (!user) {
+    throw new Error('User not found');
+  }
+  
+  const favoriteIndex = user.favoriteAssets.indexOf(this._id);
+  if (favoriteIndex > -1) {
+    user.favoriteAssets.splice(favoriteIndex, 1);
+    this.stats.favorites = Math.max(0, this.stats.favorites - 1);
+  } else {
+    user.favoriteAssets.push(this._id);
+    this.stats.favorites += 1;
+  }
+  
+  await user.save();
+  await this.save();
+  
+  return favoriteIndex === -1; // true if added to favorites, false if removed
+};
+
+AssetSchema.methods.listForSale = function(price, currency = 'ETH') {
+  this.isListed = true;
+  this.listingPrice = price;
+  this.listingCurrency = currency;
+  this.updatedAt = Date.now();
+  return this.save();
+};
+
+AssetSchema.methods.removeFromSale = function() {
+  this.isListed = false;
+  this.listingPrice = undefined;
+  this.listingCurrency = undefined;
+  this.updatedAt = Date.now();
+  return this.save();
+};
+
+AssetSchema.methods.transferOwnership = function(newOwnerId) {
+  this.owner = newOwnerId;
+  this.isListed = false;
+  this.listingPrice = undefined;
+  this.listingCurrency = undefined;
+  this.updatedAt = Date.now();
+  return this.save();
+};
+
+module.exports = mongoose.model('Asset', AssetSchema);
