@@ -1,157 +1,191 @@
-const { expect } = require('chai');
-const { ethers } = require('hardhat');
+const DigitalIdentity = artifacts.require('DigitalIdentity');
 
-describe('DigitalIdentity', function () {
+contract('DigitalIdentity', (accounts) => {
   let digitalIdentity;
-  let owner;
-  let user1;
-  let user2;
+  const owner = accounts[0];
+  const user1 = accounts[1];
+  const user2 = accounts[2];
 
-  beforeEach(async function () {
-    [owner, user1, user2] = await ethers.getSigners();
-
-    const DigitalIdentity = await ethers.getContractFactory('DigitalIdentity');
-    digitalIdentity = await DigitalIdentity.deploy();
-    await digitalIdentity.deployed();
+  beforeEach(async () => {
+    digitalIdentity = await DigitalIdentity.new({ from: owner });
   });
 
-  describe('Deployment', function () {
-    it('Should set the right owner', async function () {
-      expect(await digitalIdentity.owner()).to.equal(owner.address);
-    });
-
-    it('Should start with zero identities', async function () {
-      expect(await digitalIdentity.getTotalIdentities()).to.equal(0);
-    });
-  });
-
-  describe('Identity Creation', function () {
-    it('Should create a new identity successfully', async function () {
+  describe('Identity Creation', () => {
+    it('should create a new identity for a user', async () => {
       const username = 'testuser';
-      const avatarHash = 'QmTestAvatarHash';
-      const metadataHash = 'QmTestMetadataHash';
+      const metadataURI = 'ipfs://QmTest123';
 
-      await expect(
-        digitalIdentity.connect(user1).createIdentity(username, avatarHash, metadataHash)
-      )
-        .to.emit(digitalIdentity, 'IdentityCreated')
-        .withArgs(1, user1.address, username);
+      const tx = await digitalIdentity.createIdentity(username, metadataURI, { from: user1 });
 
-      const identity = await digitalIdentity.getIdentityByAddress(user1.address);
-      expect(identity.id).to.equal(1);
-      expect(identity.owner).to.equal(user1.address);
-      expect(identity.username).to.equal(username);
-      expect(identity.avatarHash).to.equal(avatarHash);
-      expect(identity.metadataHash).to.equal(metadataHash);
-      expect(identity.isActive).to.be.true;
+      // Check event emission
+      assert.equal(tx.logs.length, 1);
+      assert.equal(tx.logs[0].event, 'IdentityCreated');
+      assert.equal(tx.logs[0].args.id.toNumber(), 1);
+      assert.equal(tx.logs[0].args.owner, user1);
+      assert.equal(tx.logs[0].args.username, username);
+      assert.equal(tx.logs[0].args.metadataURI, metadataURI);
 
-      expect(await digitalIdentity.getTotalIdentities()).to.equal(1);
-      expect(await digitalIdentity.hasActiveIdentity(user1.address)).to.be.true;
+      // Check identity data
+      const identity = await digitalIdentity.getIdentity(user1);
+      assert.equal(identity.id.toNumber(), 1);
+      assert.equal(identity.username, username);
+      assert.equal(identity.metadataURI, metadataURI);
+      assert.equal(identity.exists, true);
     });
 
-    it('Should fail to create identity with empty username', async function () {
-      await expect(
-        digitalIdentity.connect(user1).createIdentity('', 'avatarHash', 'metadataHash')
-      ).to.be.revertedWith('Username cannot be empty');
+    it('should not allow creating multiple identities for the same address', async () => {
+      const username1 = 'testuser1';
+      const username2 = 'testuser2';
+      const metadataURI = 'ipfs://QmTest123';
+
+      await digitalIdentity.createIdentity(username1, metadataURI, { from: user1 });
+
+      try {
+        await digitalIdentity.createIdentity(username2, metadataURI, { from: user1 });
+        assert.fail('Should have thrown an error');
+      } catch (error) {
+        assert.include(error.message, 'Identity already exists for this address');
+      }
     });
 
-    it('Should fail to create identity with existing username', async function () {
-      const username = 'testuser';
-      await digitalIdentity.connect(user1).createIdentity(username, 'avatar1', 'metadata1');
+    it('should increment identity ID correctly', async () => {
+      const metadataURI = 'ipfs://QmTest123';
 
-      await expect(
-        digitalIdentity.connect(user2).createIdentity(username, 'avatar2', 'metadata2')
-      ).to.be.revertedWith('Username already exists');
-    });
+      const tx1 = await digitalIdentity.createIdentity('user1', metadataURI, { from: user1 });
+      const tx2 = await digitalIdentity.createIdentity('user2', metadataURI, { from: user2 });
 
-    it('Should fail to create second identity for same address', async function () {
-      await digitalIdentity.connect(user1).createIdentity('user1', 'avatar1', 'metadata1');
-
-      await expect(
-        digitalIdentity.connect(user1).createIdentity('user2', 'avatar2', 'metadata2')
-      ).to.be.revertedWith('Address already has an identity');
-    });
-  });
-
-  describe('Identity Updates', function () {
-    beforeEach(async function () {
-      await digitalIdentity.connect(user1).createIdentity('testuser', 'avatar1', 'metadata1');
-    });
-
-    it('Should update identity successfully', async function () {
-      const newAvatarHash = 'QmNewAvatarHash';
-      const newMetadataHash = 'QmNewMetadataHash';
-
-      await expect(
-        digitalIdentity.connect(user1).updateIdentity(newAvatarHash, newMetadataHash)
-      )
-        .to.emit(digitalIdentity, 'IdentityUpdated')
-        .withArgs(1, user1.address);
-
-      const identity = await digitalIdentity.getIdentityByAddress(user1.address);
-      expect(identity.avatarHash).to.equal(newAvatarHash);
-      expect(identity.metadataHash).to.equal(newMetadataHash);
-    });
-
-    it('Should fail to update non-existent identity', async function () {
-      await expect(
-        digitalIdentity.connect(user2).updateIdentity('newAvatar', 'newMetadata')
-      ).to.be.revertedWith('Identity does not exist');
-    });
-
-    it('Should fail to update inactive identity', async function () {
-      await digitalIdentity.connect(user1).deactivateIdentity();
-
-      await expect(
-        digitalIdentity.connect(user1).updateIdentity('newAvatar', 'newMetadata')
-      ).to.be.revertedWith('Identity is not active');
+      assert.equal(tx1.logs[0].args.id.toNumber(), 1);
+      assert.equal(tx2.logs[0].args.id.toNumber(), 2);
     });
   });
 
-  describe('Identity Deactivation', function () {
-    beforeEach(async function () {
-      await digitalIdentity.connect(user1).createIdentity('testuser', 'avatar1', 'metadata1');
+  describe('Identity Updates', () => {
+    beforeEach(async () => {
+      await digitalIdentity.createIdentity('testuser', 'ipfs://QmTest123', { from: user1 });
     });
 
-    it('Should deactivate identity successfully', async function () {
-      await expect(digitalIdentity.connect(user1).deactivateIdentity())
-        .to.emit(digitalIdentity, 'IdentityDeactivated')
-        .withArgs(1, user1.address);
+    it('should update identity username and metadata', async () => {
+      const newUsername = 'updateduser';
+      const newMetadataURI = 'ipfs://QmUpdated123';
 
-      const identity = await digitalIdentity.getIdentityByAddress(user1.address);
-      expect(identity.isActive).to.be.false;
-      expect(await digitalIdentity.hasActiveIdentity(user1.address)).to.be.false;
+      const tx = await digitalIdentity.updateIdentity(newUsername, newMetadataURI, { from: user1 });
+
+      // Check event emission
+      assert.equal(tx.logs.length, 1);
+      assert.equal(tx.logs[0].event, 'IdentityUpdated');
+      assert.equal(tx.logs[0].args.id.toNumber(), 1);
+      assert.equal(tx.logs[0].args.newUsername, newUsername);
+      assert.equal(tx.logs[0].args.newMetadataURI, newMetadataURI);
+
+      // Check updated identity data
+      const identity = await digitalIdentity.getIdentity(user1);
+      assert.equal(identity.username, newUsername);
+      assert.equal(identity.metadataURI, newMetadataURI);
     });
 
-    it('Should fail to deactivate non-existent identity', async function () {
-      await expect(
-        digitalIdentity.connect(user2).deactivateIdentity()
-      ).to.be.revertedWith('Identity does not exist');
-    });
-
-    it('Should fail to deactivate already inactive identity', async function () {
-      await digitalIdentity.connect(user1).deactivateIdentity();
-
-      await expect(
-        digitalIdentity.connect(user1).deactivateIdentity()
-      ).to.be.revertedWith('Identity is already inactive');
+    it('should not allow updating identity for non-existent user', async () => {
+      try {
+        await digitalIdentity.updateIdentity('newuser', 'ipfs://QmNew123', { from: user2 });
+        assert.fail('Should have thrown an error');
+      } catch (error) {
+        assert.include(error.message, 'No identity found for this address');
+      }
     });
   });
 
-  describe('Multiple Identities', function () {
-    it('Should handle multiple identities correctly', async function () {
-      await digitalIdentity.connect(user1).createIdentity('user1', 'avatar1', 'metadata1');
-      await digitalIdentity.connect(user2).createIdentity('user2', 'avatar2', 'metadata2');
+  describe('Identity Transfer', () => {
+    beforeEach(async () => {
+      await digitalIdentity.createIdentity('testuser', 'ipfs://QmTest123', { from: user1 });
+    });
 
-      expect(await digitalIdentity.getTotalIdentities()).to.equal(2);
+    it('should transfer identity ownership', async () => {
+      const tx = await digitalIdentity.transferIdentityOwnership(user2, { from: user1 });
 
-      const identity1 = await digitalIdentity.getIdentityByAddress(user1.address);
-      const identity2 = await digitalIdentity.getIdentityByAddress(user2.address);
+      // Check event emission
+      assert.equal(tx.logs.length, 1);
+      assert.equal(tx.logs[0].event, 'IdentityTransferred');
+      assert.equal(tx.logs[0].args.id.toNumber(), 1);
+      assert.equal(tx.logs[0].args.oldOwner, user1);
+      assert.equal(tx.logs[0].args.newOwner, user2);
 
-      expect(identity1.id).to.equal(1);
-      expect(identity2.id).to.equal(2);
-      expect(identity1.username).to.equal('user1');
-      expect(identity2.username).to.equal('user2');
+      // Check new owner has the identity
+      const identity = await digitalIdentity.getIdentity(user2);
+      assert.equal(identity.id.toNumber(), 1);
+      assert.equal(identity.exists, true);
+
+      // Check old owner no longer has identity
+      const oldIdentity = await digitalIdentity.getIdentity(user1);
+      assert.equal(oldIdentity.exists, false);
+    });
+
+    it('should not allow transferring to zero address', async () => {
+      try {
+        await digitalIdentity.transferIdentityOwnership('0x0000000000000000000000000000000000000000', { from: user1 });
+        assert.fail('Should have thrown an error');
+      } catch (error) {
+        assert.include(error.message, 'New owner cannot be the zero address');
+      }
+    });
+
+    it('should not allow transferring to address with existing identity', async () => {
+      await digitalIdentity.createIdentity('user2', 'ipfs://QmTest456', { from: user2 });
+
+      try {
+        await digitalIdentity.transferIdentityOwnership(user2, { from: user1 });
+        assert.fail('Should have thrown an error');
+      } catch (error) {
+        assert.include(error.message, 'New owner already has an identity');
+      }
+    });
+  });
+
+  describe('Identity Queries', () => {
+    beforeEach(async () => {
+      await digitalIdentity.createIdentity('testuser', 'ipfs://QmTest123', { from: user1 });
+    });
+
+    it('should return identity by address', async () => {
+      const identity = await digitalIdentity.getIdentity(user1);
+      assert.equal(identity.id.toNumber(), 1);
+      assert.equal(identity.username, 'testuser');
+      assert.equal(identity.metadataURI, 'ipfs://QmTest123');
+      assert.equal(identity.exists, true);
+    });
+
+    it('should return empty identity for non-existent address', async () => {
+      const identity = await digitalIdentity.getIdentity(user2);
+      assert.equal(identity.id.toNumber(), 0);
+      assert.equal(identity.username, '');
+      assert.equal(identity.metadataURI, '');
+      assert.equal(identity.exists, false);
+    });
+
+    it('should return identity by ID', async () => {
+      const identity = await digitalIdentity.getIdentityById(1);
+      assert.equal(identity.owner, user1);
+      assert.equal(identity.username, 'testuser');
+      assert.equal(identity.metadataURI, 'ipfs://QmTest123');
+      assert.equal(identity.exists, true);
+    });
+
+    it('should throw error for non-existent ID', async () => {
+      try {
+        await digitalIdentity.getIdentityById(999);
+        assert.fail('Should have thrown an error');
+      } catch (error) {
+        assert.include(error.message, 'Identity does not exist');
+      }
+    });
+  });
+
+  describe('Access Control', () => {
+    it('should only allow owner to call owner functions', async () => {
+      try {
+        await digitalIdentity.transferOwnership(user1, { from: user2 });
+        assert.fail('Should have thrown an error');
+      } catch (error) {
+        assert.include(error.message, 'Ownable: caller is not the owner');
+      }
     });
   });
 });
