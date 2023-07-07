@@ -1,188 +1,167 @@
-# Metaverse Blockchain Platform
+# Metaverse Blockchain Project
 
-A decentralized virtual world platform built on blockchain technology, enabling users to create, trade, and interact with unique digital assets in immersive 3D environments.
+A decentralized platform for virtual worlds, digital assets, and social interaction built on blockchain technology.
 
 ## 🌟 Features
 
-### Core Platform
-- **Digital Identity System**: Decentralized identity management with wallet-based authentication
-- **NFT Asset Creation**: Create and manage virtual assets including land, buildings, avatars, items, and more
-- **3D Virtual Worlds**: Explore immersive virtual environments with real-time interaction
-- **Marketplace**: Trade assets through auctions and direct sales
-- **DAO Governance**: Community-driven decision making with voting mechanisms
+### Core Functionality
+- **Decentralized Identity (DID)**: Secure, self-sovereign identity management
+- **NFT Marketplace**: Trade virtual assets including land, items, characters, and buildings
+- **DAO Governance**: Community-driven decision making with voting and proposals
+- **3D Virtual Worlds**: Immersive 3D environments with WebGL/Three.js
+- **Cross-platform Interoperability**: Seamless asset and identity migration
+- **Smart Contracts**: Automated asset trading and identity verification
 
-### Blockchain Integration
-- **Smart Contracts**: Ethereum-based contracts for asset management and trading
-- **Web3 Wallet Support**: MetaMask, WalletConnect, and other Web3 wallets
-- **IPFS Storage**: Decentralized storage for metadata and assets
-- **Cross-chain Compatibility**: Support for multiple blockchain networks
-
-### User Experience
-- **3D Web Interface**: Browser-based 3D world exploration using Three.js
+### Technical Features
+- **Blockchain Integration**: Ethereum, Polygon, BSC support
+- **IPFS Storage**: Decentralized file storage for assets and metadata
+- **Web3 Wallet Integration**: MetaMask, WalletConnect, Coinbase Wallet
+- **Real-time Communication**: WebSocket-based chat and notifications
 - **Mobile Responsive**: Optimized for desktop and mobile devices
-- **Real-time Communication**: Voice chat and messaging in virtual worlds
-- **Social Features**: Friend systems, communities, and events
+- **PWA Support**: Progressive Web App capabilities
 
 ## 🏗️ Architecture
 
 ### Smart Contracts
-- **DigitalIdentity.sol**: Manages decentralized user identities
-- **MetaverseAssets.sol**: NFT contract for virtual assets
-- **NFTMarketplace.sol**: Trading and auction functionality
-- **MetaverseDAO.sol**: Governance and voting system
+- `DigitalIdentity.sol`: Decentralized identity management
+- `MetaverseAssets.sol`: NFT-based virtual asset management
+- `NFTMarketplace.sol`: Asset trading and auction platform
+- `MetaverseDAO.sol`: Governance and voting system
 
 ### Backend Services
-- **Node.js/Express**: RESTful API server
-- **MongoDB**: Database for user data and asset metadata
+- **Express.js API**: RESTful API with authentication and authorization
+- **MongoDB**: User data, asset metadata, and application state
 - **Redis**: Caching and session management
-- **IPFS**: Decentralized file storage
+- **WebSocket**: Real-time communication and notifications
 
-### Frontend
+### Frontend Application
 - **Next.js**: React-based web application
 - **Three.js**: 3D graphics and virtual world rendering
-- **Web3 Integration**: Blockchain wallet connections
-- **Tailwind CSS**: Modern UI styling
+- **Tailwind CSS**: Modern, responsive UI design
+- **Web3.js**: Blockchain interaction and wallet integration
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Node.js 16+ 
-- MongoDB
-- Redis
-- MetaMask or compatible Web3 wallet
+- Node.js 18+ and npm/yarn
+- MongoDB 5.0+
+- Redis 6.0+
+- Git
 
 ### Installation
 
 1. **Clone the repository**
-```bash
-git clone https://github.com/StanAlcott/Docks.git
-cd Docks
-```
+   ```bash
+   git clone https://github.com/StanAlcott/Docks.git
+   cd Docks
+   ```
 
 2. **Install dependencies**
-```bash
-# Install root dependencies
-npm install
+   ```bash
+   # Install root dependencies
+   npm install
 
-# Install smart contract dependencies
-cd contracts && npm install
+   # Install contract dependencies
+   cd contracts && npm install
 
-# Install backend dependencies
-cd ../backend && npm install
+   # Install backend dependencies
+   cd ../backend && npm install
 
-# Install frontend dependencies
-cd ../frontend && npm install
-```
+   # Install frontend dependencies
+   cd ../frontend && npm install
+   ```
 
 3. **Environment Setup**
-```bash
-# Copy environment files
-cp backend/.env.example backend/.env
-cp frontend/.env.example frontend/.env
+   ```bash
+   # Copy environment files
+   cp .env.example .env
+   cp backend/.env.example backend/.env
+   cp frontend/.env.example frontend/.env
+   ```
 
-# Configure your environment variables
-```
-
-4. **Start Local Blockchain**
-```bash
-# Start local Ethereum node (Hardhat)
-npx hardhat node
-```
+4. **Database Setup**
+   ```bash
+   # Start MongoDB and Redis
+   mongod
+   redis-server
+   ```
 
 5. **Deploy Smart Contracts**
-```bash
-cd contracts
-npx truffle migrate --network development
-```
+   ```bash
+   cd contracts
+   npm run compile
+   npm run migrate
+   ```
 
-6. **Start Backend Services**
-```bash
-cd backend
-npm run dev
-```
+6. **Start Development Servers**
+   ```bash
+   # Terminal 1: Backend
+   cd backend && npm run dev
 
-7. **Start Frontend**
-```bash
-cd frontend
-npm run dev
-```
-
-8. **Access the Application**
-- Frontend: http://localhost:3001
-- Backend API: http://localhost:3000
-- Blockchain: http://localhost:8545
+   # Terminal 2: Frontend
+   cd frontend && npm run dev
+   ```
 
 ## 📁 Project Structure
 
 ```
-metaverse-blockchain/
+metaverse-blockchain-project/
 ├── contracts/                 # Smart contracts
 │   ├── contracts/            # Solidity contracts
 │   ├── migrations/           # Deployment scripts
 │   ├── test/                # Contract tests
-│   └── package.json
-├── backend/                  # Backend services
+│   └── truffle-config.js    # Truffle configuration
+├── backend/                  # Backend API
 │   ├── src/
-│   │   ├── controllers/     # API controllers
-│   │   ├── models/         # Database models
-│   │   ├── routes/         # API routes
-│   │   ├── services/       # Business logic
-│   │   └── utils/          # Utilities
-│   ├── tests/              # API tests
+│   │   ├── controllers/     # Route controllers
+│   │   ├── models/          # Database models
+│   │   ├── routes/          # API routes
+│   │   ├── middleware/      # Express middleware
+│   │   ├── services/        # Business logic
+│   │   └── utils/           # Utility functions
 │   └── package.json
-├── frontend/                # Frontend application
+├── frontend/                 # Frontend application
 │   ├── src/
-│   │   ├── components/     # React components
-│   │   ├── pages/         # Next.js pages
-│   │   ├── services/      # API services
-│   │   └── styles/        # CSS styles
+│   │   ├── components/      # React components
+│   │   ├── pages/           # Next.js pages
+│   │   ├── hooks/           # Custom React hooks
+│   │   ├── utils/           # Utility functions
+│   │   └── styles/          # CSS and styling
 │   └── package.json
-├── docs/                   # Documentation
+├── docs/                     # Documentation
+├── scripts/                  # Deployment and utility scripts
 └── README.md
 ```
 
-## 🛠️ Development
+## 🔧 Configuration
 
-### Smart Contract Development
-```bash
-cd contracts
+### Environment Variables
 
-# Compile contracts
-npx truffle compile
+#### Backend (.env)
+```env
+# Database
+MONGO_URI=mongodb://localhost:27017/metaverse
+REDIS_URL=redis://localhost:6379
 
-# Run tests
-npx truffle test
+# JWT
+JWT_SECRET=your-secret-key
+JWT_EXPIRE=30d
 
-# Deploy to testnet
-npx truffle migrate --network goerli
+# Blockchain
+ETHEREUM_RPC_URL=https://mainnet.infura.io/v3/YOUR_PROJECT_ID
+PRIVATE_KEY=your-private-key
+
+# IPFS
+IPFS_URL=https://ipfs.infura.io:5001
+IPFS_PROJECT_ID=your-project-id
+IPFS_PROJECT_SECRET=your-project-secret
 ```
 
-### Backend Development
-```bash
-cd backend
-
-# Start development server
-npm run dev
-
-# Run tests
-npm test
-
-# Lint code
-npm run lint
-```
-
-### Frontend Development
-```bash
-cd frontend
-
-# Start development server
-npm run dev
-
-# Build for production
-npm run build
-
-# Run tests
-npm test
+#### Frontend (.env.local)
+```env
+NEXT_PUBLIC_API_URL=http://localhost:5000
+NEXT_PUBLIC_IPFS_URL=https://ipfs.infura.io:5001
+NEXT_PUBLIC_INFURA_PROJECT_ID=your-project-id
 ```
 
 ## 🧪 Testing
@@ -190,10 +169,10 @@ npm test
 ### Smart Contract Tests
 ```bash
 cd contracts
-npx truffle test
+npm test
 ```
 
-### Backend API Tests
+### Backend Tests
 ```bash
 cd backend
 npm test
@@ -205,49 +184,60 @@ cd frontend
 npm test
 ```
 
-## 🔧 Configuration
-
-### Environment Variables
-
-#### Backend (.env)
-```env
-NODE_ENV=development
-PORT=3000
-MONGODB_URI=mongodb://localhost:27017/metaverse
-REDIS_URL=redis://localhost:6379
-JWT_SECRET=your-secret-key
-RPC_URL=http://localhost:8545
-CHAIN_ID=31337
-```
-
-#### Frontend (.env.local)
-```env
-NEXT_PUBLIC_API_URL=http://localhost:3000/api
-NEXT_PUBLIC_CHAIN_ID=31337
-NEXT_PUBLIC_RPC_URL=http://localhost:8545
-```
-
-## 🌐 Deployment
+## 🚀 Deployment
 
 ### Smart Contracts
 ```bash
-# Deploy to mainnet
-npx truffle migrate --network mainnet
+cd contracts
+npm run migrate --network mainnet
 ```
 
 ### Backend
 ```bash
-# Build and deploy
+cd backend
 npm run build
 npm start
 ```
 
 ### Frontend
 ```bash
-# Build and deploy
+cd frontend
 npm run build
 npm start
 ```
+
+## 📚 API Documentation
+
+### Authentication
+- `POST /api/v1/auth/login` - User login
+- `POST /api/v1/auth/register` - User registration
+- `POST /api/v1/auth/refresh` - Refresh token
+
+### Assets
+- `GET /api/v1/assets` - List assets
+- `POST /api/v1/assets` - Create asset
+- `GET /api/v1/assets/:id` - Get asset details
+- `PUT /api/v1/assets/:id` - Update asset
+- `DELETE /api/v1/assets/:id` - Delete asset
+
+### Marketplace
+- `GET /api/v1/marketplace/listings` - List marketplace items
+- `POST /api/v1/marketplace/listings` - Create listing
+- `POST /api/v1/marketplace/listings/:id/buy` - Buy item
+
+### DAO
+- `GET /api/v1/dao/proposals` - List proposals
+- `POST /api/v1/dao/proposals` - Create proposal
+- `POST /api/v1/dao/proposals/:id/vote` - Vote on proposal
+
+## 🔒 Security
+
+- **Smart Contract Audits**: All contracts undergo security audits
+- **Input Validation**: Comprehensive input sanitization and validation
+- **Rate Limiting**: API rate limiting to prevent abuse
+- **CORS Configuration**: Proper CORS settings for cross-origin requests
+- **JWT Authentication**: Secure token-based authentication
+- **Encryption**: Data encryption at rest and in transit
 
 ## 🤝 Contributing
 
@@ -257,24 +247,45 @@ npm start
 4. Push to the branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
 
-## 📝 License
+## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
 
-## 🔗 Links
+## 🆘 Support
 
-- **Website**: https://metaverse-platform.com
-- **Documentation**: https://docs.metaverse-platform.com
-- **Discord**: https://discord.gg/metaverse
-- **Twitter**: https://twitter.com/metaverse
+- **Documentation**: [docs.metaverse.com](https://docs.metaverse.com)
+- **Discord**: [discord.gg/metaverse](https://discord.gg/metaverse)
+- **Twitter**: [@metaverse](https://twitter.com/metaverse)
+- **Email**: support@metaverse.com
+
+## 🗺️ Roadmap
+
+### Phase 1 (Completed)
+- [x] Smart contract development
+- [x] Basic frontend interface
+- [x] User authentication
+- [x] Asset creation and management
+
+### Phase 2 (In Progress)
+- [ ] Advanced 3D world features
+- [ ] Mobile application
+- [ ] VR/AR support
+- [ ] Social features
+
+### Phase 3 (Planned)
+- [ ] Cross-chain interoperability
+- [ ] Advanced AI integration
+- [ ] Enterprise features
+- [ ] International expansion
 
 ## 🙏 Acknowledgments
 
-- Ethereum Foundation
-- OpenZeppelin for secure smart contract libraries
-- Three.js community for 3D graphics
-- Next.js team for the React framework
+- OpenZeppelin for smart contract libraries
+- Three.js for 3D graphics
+- Next.js for the frontend framework
+- Express.js for the backend API
+- MongoDB and Redis for data storage
 
 ---
 
-**Built with ❤️ by the Metaverse Development Team**
+Built with ❤️ by the Metaverse Team
