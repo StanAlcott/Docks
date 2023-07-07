@@ -1,108 +1,167 @@
-// Contract addresses (these would be actual deployed addresses)
-export const CONTRACT_ADDRESSES = {
-  DIGITAL_IDENTITY: process.env.NEXT_PUBLIC_DIGITAL_IDENTITY_ADDRESS || '0x1234567890123456789012345678901234567890',
-  METAVERSE_ASSETS: process.env.NEXT_PUBLIC_METAVERSE_ASSETS_ADDRESS || '0x2345678901234567890123456789012345678901',
-  NFT_MARKETPLACE: process.env.NEXT_PUBLIC_NFT_MARKETPLACE_ADDRESS || '0x3456789012345678901234567890123456789012',
-  METAVERSE_DAO: process.env.NEXT_PUBLIC_METAVERSE_DAO_ADDRESS || '0x4567890123456789012345678901234567890123',
-};
-
 // Asset types
-export const ASSET_TYPES = {
-  LAND: 'LAND',
-  BUILDING: 'BUILDING',
-  AVATAR: 'AVATAR',
-  ITEM: 'ITEM',
-  WEAPON: 'WEAPON',
-  VEHICLE: 'VEHICLE',
-  DECORATION: 'DECORATION',
-} as const;
+export enum AssetType {
+  LAND = 'LAND',
+  ITEM = 'ITEM',
+  CHARACTER = 'CHARACTER',
+  BUILDING = 'BUILDING',
+  VEHICLE = 'VEHICLE',
+  WEAPON = 'WEAPON',
+  CLOTHING = 'CLOTHING',
+  ART = 'ART',
+  OTHER = 'OTHER'
+}
 
-export type AssetType = typeof ASSET_TYPES[keyof typeof ASSET_TYPES];
+// User roles
+export enum UserRole {
+  USER = 'user',
+  ADMIN = 'admin',
+  MODERATOR = 'moderator',
+  CREATOR = 'creator'
+}
 
-// Rarity levels
-export const RARITY_LEVELS = {
-  COMMON: { value: 1, label: 'Common', color: '#9CA3AF' },
-  UNCOMMON: { value: 25, label: 'Uncommon', color: '#10B981' },
-  RARE: { value: 50, label: 'Rare', color: '#3B82F6' },
-  EPIC: { value: 75, label: 'Epic', color: '#8B5CF6' },
-  LEGENDARY: { value: 95, label: 'Legendary', color: '#F59E0B' },
-} as const;
+// Marketplace listing types
+export enum ListingType {
+  FIXED_PRICE = 'fixed_price',
+  AUCTION = 'auction',
+  DUTCH_AUCTION = 'dutch_auction'
+}
 
-// Proposal types
-export const PROPOSAL_TYPES = {
-  PLATFORM_UPGRADE: 'PLATFORM_UPGRADE',
-  FEE_CHANGE: 'FEE_CHANGE',
-  NEW_FEATURE: 'NEW_FEATURE',
-  TREASURY_ALLOCATION: 'TREASURY_ALLOCATION',
-  COMMUNITY_GRANT: 'COMMUNITY_GRANT',
-} as const;
+// DAO proposal types
+export enum ProposalType {
+  TREASURY = 'treasury',
+  GOVERNANCE = 'governance',
+  TECHNICAL = 'technical',
+  COMMUNITY = 'community'
+}
 
-export type ProposalType = typeof PROPOSAL_TYPES[keyof typeof PROPOSAL_TYPES];
+// Proposal status
+export enum ProposalStatus {
+  PENDING = 'pending',
+  ACTIVE = 'active',
+  SUCCEEDED = 'succeeded',
+  EXECUTED = 'executed',
+  DEFEATED = 'defeated',
+  EXPIRED = 'expired'
+}
+
+// Blockchain networks
+export enum Network {
+  ETHEREUM = 'ethereum',
+  POLYGON = 'polygon',
+  BSC = 'bsc',
+  ARBITRUM = 'arbitrum',
+  OPTIMISM = 'optimism'
+}
+
+// Supported currencies
+export enum Currency {
+  ETH = 'ETH',
+  USDC = 'USDC',
+  USDT = 'USDT',
+  DAI = 'DAI',
+  WETH = 'WETH'
+}
 
 // API endpoints
 export const API_ENDPOINTS = {
   AUTH: {
-    NONCE: '/auth/nonce',
-    WALLET: '/auth/wallet',
-    REGISTER: '/auth/register',
-    REFRESH: '/auth/refresh',
-    VERIFY: '/auth/verify',
+    LOGIN: '/api/v1/auth/login',
+    REGISTER: '/api/v1/auth/register',
+    REFRESH: '/api/v1/auth/refresh',
+    LOGOUT: '/api/v1/auth/logout',
+    FORGOT_PASSWORD: '/api/v1/auth/forgot-password',
+    RESET_PASSWORD: '/api/v1/auth/reset-password'
   },
   USER: {
-    PROFILE: '/user/profile',
-    ASSETS: '/user/assets',
-    CREATED: '/user/created',
-    FAVORITES: '/user/favorites',
-    STATS: '/user/stats',
-    LEADERBOARD: '/user/leaderboard',
+    PROFILE: '/api/v1/users/profile',
+    UPDATE: '/api/v1/users/update',
+    AVATAR: '/api/v1/users/avatar',
+    FOLLOW: '/api/v1/users/follow',
+    UNFOLLOW: '/api/v1/users/unfollow',
+    FOLLOWERS: '/api/v1/users/followers',
+    FOLLOWING: '/api/v1/users/following'
   },
   ASSETS: {
-    LIST: '/assets',
-    FEATURED: '/assets/featured',
-    DETAIL: '/assets',
-    CREATE: '/assets',
-    UPDATE: '/assets',
-    DELETE: '/assets',
-    FAVORITE: '/assets',
+    LIST: '/api/v1/assets',
+    CREATE: '/api/v1/assets',
+    GET: (id: string) => `/api/v1/assets/${id}`,
+    UPDATE: (id: string) => `/api/v1/assets/${id}`,
+    DELETE: (id: string) => `/api/v1/assets/${id}`,
+    UPLOAD: '/api/v1/assets/upload',
+    FAVORITE: (id: string) => `/api/v1/assets/${id}/favorite`,
+    UNFAVORITE: (id: string) => `/api/v1/assets/${id}/unfavorite`
   },
   MARKETPLACE: {
-    LIST: '/marketplace',
-    AUCTIONS: '/marketplace/auctions',
-    LIST_ITEM: '/marketplace/list',
-    BUY: '/marketplace/buy',
-    CANCEL: '/marketplace/cancel',
-    AUCTION_CREATE: '/marketplace/auction/create',
-    BID: '/marketplace/auction/bid',
-    END_AUCTION: '/marketplace/auction/end',
+    LISTINGS: '/api/v1/marketplace/listings',
+    CREATE_LISTING: '/api/v1/marketplace/listings',
+    GET_LISTING: (id: string) => `/api/v1/marketplace/listings/${id}`,
+    UPDATE_LISTING: (id: string) => `/api/v1/marketplace/listings/${id}`,
+    CANCEL_LISTING: (id: string) => `/api/v1/marketplace/listings/${id}/cancel`,
+    BUY: (id: string) => `/api/v1/marketplace/listings/${id}/buy`,
+    BID: (id: string) => `/api/v1/marketplace/listings/${id}/bid`
   },
   DAO: {
-    PROPOSALS: '/dao/proposals',
-    PROPOSAL_DETAIL: '/dao/proposals',
-    CREATE_PROPOSAL: '/dao/proposals',
-    VOTE: '/dao/vote',
-    VOTING_POWER: '/dao/voting-power',
-    DELEGATES: '/dao/delegates',
-    DELEGATE: '/dao/delegate',
-    STATS: '/dao/stats',
+    PROPOSALS: '/api/v1/dao/proposals',
+    CREATE_PROPOSAL: '/api/v1/dao/proposals',
+    GET_PROPOSAL: (id: string) => `/api/v1/dao/proposals/${id}`,
+    VOTE: (id: string) => `/api/v1/dao/proposals/${id}/vote`,
+    EXECUTE: (id: string) => `/api/v1/dao/proposals/${id}/execute`
   },
   WORLD: {
-    WORLDS: '/world/worlds',
-    WORLD_DETAIL: '/world/worlds',
-    WORLD_ASSETS: '/world/worlds',
-    PLACE_ASSET: '/world/worlds',
-    REMOVE_ASSET: '/world/worlds',
-    PLAYERS: '/world/worlds',
-    JOIN: '/world/worlds',
-    LEAVE: '/world/worlds',
-    SEARCH: '/world/search',
-  },
-};
+    SCENES: '/api/v1/world/scenes',
+    CREATE_SCENE: '/api/v1/world/scenes',
+    GET_SCENE: (id: string) => `/api/v1/world/scenes/${id}`,
+    UPDATE_SCENE: (id: string) => `/api/v1/world/scenes/${id}`,
+    DELETE_SCENE: (id: string) => `/api/v1/world/scenes/${id}`,
+    JOIN_SCENE: (id: string) => `/api/v1/world/scenes/${id}/join`,
+    LEAVE_SCENE: (id: string) => `/api/v1/world/scenes/${id}/leave`
+  }
+} as const;
+
+// Local storage keys
+export const STORAGE_KEYS = {
+  ACCESS_TOKEN: 'metaverse_access_token',
+  REFRESH_TOKEN: 'metaverse_refresh_token',
+  USER_DATA: 'metaverse_user_data',
+  THEME: 'metaverse_theme',
+  LANGUAGE: 'metaverse_language',
+  WALLET_CONNECTED: 'metaverse_wallet_connected',
+  SELECTED_NETWORK: 'metaverse_selected_network'
+} as const;
+
+// Theme configuration
+export const THEMES = {
+  LIGHT: 'light',
+  DARK: 'dark',
+  AUTO: 'auto'
+} as const;
+
+// Language options
+export const LANGUAGES = {
+  EN: 'en',
+  ZH: 'zh',
+  ES: 'es',
+  FR: 'fr',
+  DE: 'de',
+  JA: 'ja',
+  KO: 'ko'
+} as const;
 
 // Pagination defaults
 export const PAGINATION = {
-  DEFAULT_LIMIT: 20,
-  MAX_LIMIT: 100,
   DEFAULT_PAGE: 1,
+  DEFAULT_LIMIT: 20,
+  MAX_LIMIT: 100
+} as const;
+
+// File upload limits
+export const UPLOAD_LIMITS = {
+  MAX_FILE_SIZE: 10 * 1024 * 1024, // 10MB
+  MAX_IMAGE_SIZE: 5 * 1024 * 1024, // 5MB
+  ALLOWED_IMAGE_TYPES: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
+  ALLOWED_VIDEO_TYPES: ['video/mp4', 'video/webm', 'video/ogg'],
+  ALLOWED_AUDIO_TYPES: ['audio/mp3', 'audio/wav', 'audio/ogg'],
+  ALLOWED_3D_TYPES: ['model/gltf+json', 'model/gltf-binary', 'application/octet-stream']
 } as const;
 
 // Validation rules
@@ -110,98 +169,116 @@ export const VALIDATION = {
   USERNAME: {
     MIN_LENGTH: 3,
     MAX_LENGTH: 30,
-    PATTERN: /^[a-zA-Z0-9_]+$/,
+    PATTERN: /^[a-zA-Z0-9_]+$/
   },
   PASSWORD: {
-    MIN_LENGTH: 8,
-    REQUIRE_UPPERCASE: true,
-    REQUIRE_LOWERCASE: true,
-    REQUIRE_NUMBER: true,
-    REQUIRE_SPECIAL: false,
+    MIN_LENGTH: 6,
+    MAX_LENGTH: 128
   },
   ASSET_NAME: {
     MIN_LENGTH: 1,
-    MAX_LENGTH: 100,
+    MAX_LENGTH: 100
   },
   ASSET_DESCRIPTION: {
     MIN_LENGTH: 1,
-    MAX_LENGTH: 1000,
+    MAX_LENGTH: 1000
   },
-  BIO: {
-    MAX_LENGTH: 500,
+  PROPOSAL_TITLE: {
+    MIN_LENGTH: 1,
+    MAX_LENGTH: 200
   },
+  PROPOSAL_DESCRIPTION: {
+    MIN_LENGTH: 1,
+    MAX_LENGTH: 5000
+  }
 } as const;
 
 // Error messages
 export const ERROR_MESSAGES = {
   NETWORK_ERROR: 'Network error. Please check your connection.',
-  WALLET_NOT_CONNECTED: 'Please connect your wallet to continue.',
-  INSUFFICIENT_FUNDS: 'Insufficient funds for this transaction.',
-  TRANSACTION_FAILED: 'Transaction failed. Please try again.',
-  ASSET_NOT_FOUND: 'Asset not found.',
-  USER_NOT_FOUND: 'User not found.',
   UNAUTHORIZED: 'You are not authorized to perform this action.',
+  FORBIDDEN: 'Access denied.',
+  NOT_FOUND: 'The requested resource was not found.',
   VALIDATION_ERROR: 'Please check your input and try again.',
-  RATE_LIMITED: 'Too many requests. Please try again later.',
+  SERVER_ERROR: 'An internal server error occurred.',
+  WALLET_NOT_CONNECTED: 'Please connect your wallet first.',
+  INSUFFICIENT_BALANCE: 'Insufficient balance for this transaction.',
+  TRANSACTION_FAILED: 'Transaction failed. Please try again.',
+  FILE_TOO_LARGE: 'File size exceeds the maximum limit.',
+  INVALID_FILE_TYPE: 'Invalid file type.',
+  USER_NOT_FOUND: 'User not found.',
+  ASSET_NOT_FOUND: 'Asset not found.',
+  PROPOSAL_NOT_FOUND: 'Proposal not found.',
+  ALREADY_VOTED: 'You have already voted on this proposal.',
+  VOTING_ENDED: 'Voting has ended for this proposal.'
 } as const;
 
 // Success messages
 export const SUCCESS_MESSAGES = {
-  ASSET_CREATED: 'Asset created successfully!',
-  ASSET_UPDATED: 'Asset updated successfully!',
-  ASSET_DELETED: 'Asset deleted successfully!',
-  TRANSACTION_SUCCESS: 'Transaction completed successfully!',
-  PROFILE_UPDATED: 'Profile updated successfully!',
-  VOTE_CAST: 'Your vote has been recorded!',
-  PROPOSAL_CREATED: 'Proposal created successfully!',
-} as const;
-
-// File upload limits
-export const FILE_LIMITS = {
-  IMAGE: {
-    MAX_SIZE: 5 * 1024 * 1024, // 5MB
-    ALLOWED_TYPES: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'],
-  },
-  MODEL: {
-    MAX_SIZE: 50 * 1024 * 1024, // 50MB
-    ALLOWED_TYPES: ['model/gltf-binary', 'application/octet-stream'],
-  },
-  AUDIO: {
-    MAX_SIZE: 10 * 1024 * 1024, // 10MB
-    ALLOWED_TYPES: ['audio/mpeg', 'audio/wav', 'audio/ogg'],
-  },
+  LOGIN_SUCCESS: 'Successfully logged in.',
+  LOGOUT_SUCCESS: 'Successfully logged out.',
+  REGISTRATION_SUCCESS: 'Account created successfully.',
+  PROFILE_UPDATED: 'Profile updated successfully.',
+  ASSET_CREATED: 'Asset created successfully.',
+  ASSET_UPDATED: 'Asset updated successfully.',
+  ASSET_DELETED: 'Asset deleted successfully.',
+  LISTING_CREATED: 'Listing created successfully.',
+  LISTING_UPDATED: 'Listing updated successfully.',
+  LISTING_CANCELLED: 'Listing cancelled successfully.',
+  PURCHASE_SUCCESS: 'Purchase completed successfully.',
+  PROPOSAL_CREATED: 'Proposal created successfully.',
+  VOTE_CAST: 'Vote cast successfully.',
+  TRANSACTION_SUCCESS: 'Transaction completed successfully.',
+  FILE_UPLOADED: 'File uploaded successfully.'
 } as const;
 
 // Animation durations
-export const ANIMATION_DURATION = {
+export const ANIMATION = {
   FAST: 150,
   NORMAL: 300,
   SLOW: 500,
+  VERY_SLOW: 1000
 } as const;
 
-// Breakpoints
+// Breakpoints for responsive design
 export const BREAKPOINTS = {
-  SM: '640px',
-  MD: '768px',
-  LG: '1024px',
-  XL: '1280px',
-  '2XL': '1536px',
+  SM: 640,
+  MD: 768,
+  LG: 1024,
+  XL: 1280,
+  '2XL': 1536
 } as const;
 
-// Local storage keys
-export const STORAGE_KEYS = {
-  AUTH_TOKEN: 'metaverse_auth_token',
-  USER_DATA: 'metaverse_user_data',
-  WALLET_ADDRESS: 'metaverse_wallet_address',
-  THEME: 'metaverse_theme',
-  LANGUAGE: 'metaverse_language',
+// Z-index values
+export const Z_INDEX = {
+  DROPDOWN: 1000,
+  STICKY: 1020,
+  FIXED: 1030,
+  MODAL_BACKDROP: 1040,
+  MODAL: 1050,
+  POPOVER: 1060,
+  TOOLTIP: 1070,
+  TOAST: 1080
 } as const;
 
-// Default values
-export const DEFAULTS = {
-  AVATAR: '/images/default-avatar.png',
-  THEME: 'light',
-  LANGUAGE: 'en',
-  CURRENCY: 'ETH',
-  DECIMALS: 18,
-} as const;
+export default {
+  AssetType,
+  UserRole,
+  ListingType,
+  ProposalType,
+  ProposalStatus,
+  Network,
+  Currency,
+  API_ENDPOINTS,
+  STORAGE_KEYS,
+  THEMES,
+  LANGUAGES,
+  PAGINATION,
+  UPLOAD_LIMITS,
+  VALIDATION,
+  ERROR_MESSAGES,
+  SUCCESS_MESSAGES,
+  ANIMATION,
+  BREAKPOINTS,
+  Z_INDEX
+};
