@@ -1,132 +1,68 @@
-import { formatEther, parseEther } from 'ethers';
-import { format, formatDistance, formatRelative, isAfter, isBefore, subDays } from 'date-fns';
+import { formatDistanceToNow, format, parseISO } from 'date-fns';
+import { Currency } from './constants';
 
-// Number formatting
-export const formatNumber = (num: number | string, decimals = 2): string => {
-  const number = typeof num === 'string' ? parseFloat(num) : num;
-  
-  if (isNaN(number)) return '0';
-  
-  if (number === 0) return '0';
-  if (number < 0.0001) return '< 0.0001';
-  
-  return new Intl.NumberFormat('en-US', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: decimals,
-  }).format(number);
-};
+/**
+ * Format currency value with proper symbol and decimals
+ */
+export const formatCurrency = (amount: number, currency: string = 'ETH'): string => {
+  const formatter = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: currency === 'ETH' ? 'USD' : currency,
+    minimumFractionDigits: currency === 'ETH' ? 4 : 2,
+    maximumFractionDigits: currency === 'ETH' ? 6 : 2,
+  });
 
-export const formatCurrency = (amount: number | string, currency = 'ETH', decimals = 4): string => {
-  const number = typeof amount === 'string' ? parseFloat(amount) : amount;
-  
-  if (isNaN(number)) return `0 ${currency}`;
-  
-  return `${formatNumber(number, decimals)} ${currency}`;
-};
-
-export const formatLargeNumber = (num: number | string): string => {
-  const number = typeof num === 'string' ? parseFloat(num) : num;
-  
-  if (isNaN(number)) return '0';
-  
-  if (number >= 1e9) return `${formatNumber(number / 1e9)}B`;
-  if (number >= 1e6) return `${formatNumber(number / 1e6)}M`;
-  if (number >= 1e3) return `${formatNumber(number / 1e3)}K`;
-  
-  return formatNumber(number);
-};
-
-// Ethereum utilities
-export const formatEtherAmount = (weiAmount: string | bigint): string => {
-  try {
-    return formatEther(weiAmount);
-  } catch {
-    return '0';
+  if (currency === 'ETH') {
+    return `${amount.toFixed(4)} ETH`;
   }
+
+  return formatter.format(amount);
 };
 
-export const parseEtherAmount = (etherAmount: string): bigint => {
-  try {
-    return parseEther(etherAmount);
-  } catch {
-    return BigInt(0);
+/**
+ * Format large numbers with K, M, B suffixes
+ */
+export const formatNumber = (num: number): string => {
+  if (num >= 1000000000) {
+    return (num / 1000000000).toFixed(1) + 'B';
   }
-};
-
-export const formatAddress = (address: string, startChars = 6, endChars = 4): string => {
-  if (!address) return '';
-  if (address.length <= startChars + endChars) return address;
-  return `${address.slice(0, startChars)}...${address.slice(-endChars)}`;
-};
-
-export const formatTransactionHash = (hash: string, startChars = 8, endChars = 6): string => {
-  if (!hash) return '';
-  if (hash.length <= startChars + endChars) return hash;
-  return `${hash.slice(0, startChars)}...${hash.slice(-endChars)}`;
-};
-
-// Date formatting
-export const formatDate = (date: Date | string | number, formatStr = 'MMM dd, yyyy'): string => {
-  try {
-    const dateObj = typeof date === 'string' || typeof date === 'number' ? new Date(date) : date;
-    return format(dateObj, formatStr);
-  } catch {
-    return 'Invalid Date';
+  if (num >= 1000000) {
+    return (num / 1000000).toFixed(1) + 'M';
   }
-};
-
-export const formatDateTime = (date: Date | string | number): string => {
-  return formatDate(date, 'MMM dd, yyyy HH:mm');
-};
-
-export const formatTimeAgo = (date: Date | string | number): string => {
-  try {
-    const dateObj = typeof date === 'string' || typeof date === 'number' ? new Date(date) : date;
-    return formatDistance(dateObj, new Date(), { addSuffix: true });
-  } catch {
-    return 'Unknown';
+  if (num >= 1000) {
+    return (num / 1000).toFixed(1) + 'K';
   }
+  return num.toString();
 };
 
-export const formatRelativeDate = (date: Date | string | number): string => {
-  try {
-    const dateObj = typeof date === 'string' || typeof date === 'number' ? new Date(date) : date;
-    return formatRelative(dateObj, new Date());
-  } catch {
-    return 'Unknown';
-  }
+/**
+ * Format relative time (e.g., "2 hours ago")
+ */
+export const formatRelativeTime = (date: string | Date): string => {
+  const dateObj = typeof date === 'string' ? parseISO(date) : date;
+  return formatDistanceToNow(dateObj, { addSuffix: true });
 };
 
-// String utilities
-export const truncateText = (text: string, maxLength = 100, suffix = '...'): string => {
-  if (!text || text.length <= maxLength) return text;
-  return text.slice(0, maxLength - suffix.length) + suffix;
+/**
+ * Format absolute date
+ */
+export const formatDate = (date: string | Date, formatStr: string = 'MMM dd, yyyy'): string => {
+  const dateObj = typeof date === 'string' ? parseISO(date) : date;
+  return format(dateObj, formatStr);
 };
 
-export const capitalizeFirst = (str: string): string => {
-  if (!str) return '';
-  return str.charAt(0).toUpperCase() + str.slice(1).toLowerCase();
+/**
+ * Truncate text to specified length
+ */
+export const truncateText = (text: string, maxLength: number): string => {
+  if (text.length <= maxLength) return text;
+  return text.slice(0, maxLength) + '...';
 };
 
-export const capitalizeWords = (str: string): string => {
-  if (!str) return '';
-  return str.replace(/\w\S*/g, (txt) => 
-    txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase()
-  );
-};
-
-export const slugify = (text: string): string => {
-  return text
-    .toString()
-    .toLowerCase()
-    .replace(/\s+/g, '-')
-    .replace(/[^\w\-]+/g, '')
-    .replace(/\-\-+/g, '-')
-    .replace(/^-+/, '')
-    .replace(/-+$/, '');
-};
-
-export const generateId = (length = 8): string => {
+/**
+ * Generate random string
+ */
+export const generateRandomString = (length: number): string => {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
   let result = '';
   for (let i = 0; i < length; i++) {
@@ -135,143 +71,9 @@ export const generateId = (length = 8): string => {
   return result;
 };
 
-// URL utilities
-export const buildUrl = (baseUrl: string, params: Record<string, string | number | boolean>): string => {
-  const url = new URL(baseUrl);
-  Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) {
-      url.searchParams.set(key, String(value));
-    }
-  });
-  return url.toString();
-};
-
-export const isValidUrl = (url: string): boolean => {
-  try {
-    new URL(url);
-    return true;
-  } catch {
-    return false;
-  }
-};
-
-export const getDomainFromUrl = (url: string): string => {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return '';
-  }
-};
-
-// Array utilities
-export const shuffleArray = <T>(array: T[]): T[] => {
-  const shuffled = [...array];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
-};
-
-export const groupBy = <T, K extends keyof T>(array: T[], key: K): Record<string, T[]> => {
-  return array.reduce((groups, item) => {
-    const group = String(item[key]);
-    groups[group] = groups[group] || [];
-    groups[group].push(item);
-    return groups;
-  }, {} as Record<string, T[]>);
-};
-
-export const sortBy = <T>(array: T[], key: keyof T, direction: 'asc' | 'desc' = 'asc'): T[] => {
-  return [...array].sort((a, b) => {
-    const aVal = a[key];
-    const bVal = b[key];
-    
-    if (aVal < bVal) return direction === 'asc' ? -1 : 1;
-    if (aVal > bVal) return direction === 'asc' ? 1 : -1;
-    return 0;
-  });
-};
-
-export const uniqueBy = <T, K extends keyof T>(array: T[], key: K): T[] => {
-  const seen = new Set();
-  return array.filter((item) => {
-    const value = item[key];
-    if (seen.has(value)) {
-      return false;
-    }
-    seen.add(value);
-    return true;
-  });
-};
-
-// Object utilities
-export const deepClone = <T>(obj: T): T => {
-  if (obj === null || typeof obj !== 'object') return obj;
-  if (obj instanceof Date) return new Date(obj.getTime()) as unknown as T;
-  if (obj instanceof Array) return obj.map((item) => deepClone(item)) as unknown as T;
-  if (typeof obj === 'object') {
-    const clonedObj = {} as T;
-    for (const key in obj) {
-      if (obj.hasOwnProperty(key)) {
-        clonedObj[key] = deepClone(obj[key]);
-      }
-    }
-    return clonedObj;
-  }
-  return obj;
-};
-
-export const omit = <T extends Record<string, any>, K extends keyof T>(
-  obj: T,
-  keys: K[]
-): Omit<T, K> => {
-  const result = { ...obj };
-  keys.forEach((key) => delete result[key]);
-  return result;
-};
-
-export const pick = <T extends Record<string, any>, K extends keyof T>(
-  obj: T,
-  keys: K[]
-): Pick<T, K> => {
-  const result = {} as Pick<T, K>;
-  keys.forEach((key) => {
-    if (key in obj) {
-      result[key] = obj[key];
-    }
-  });
-  return result;
-};
-
-// Local storage utilities
-export const setStorageItem = (key: string, value: any): void => {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch (error) {
-    console.error('Failed to save to localStorage:', error);
-  }
-};
-
-export const getStorageItem = <T>(key: string, defaultValue: T): T => {
-  try {
-    const item = localStorage.getItem(key);
-    return item ? JSON.parse(item) : defaultValue;
-  } catch (error) {
-    console.error('Failed to read from localStorage:', error);
-    return defaultValue;
-  }
-};
-
-export const removeStorageItem = (key: string): void => {
-  try {
-    localStorage.removeItem(key);
-  } catch (error) {
-    console.error('Failed to remove from localStorage:', error);
-  }
-};
-
-// Debounce utility
+/**
+ * Debounce function
+ */
 export const debounce = <T extends (...args: any[]) => any>(
   func: T,
   wait: number
@@ -283,7 +85,9 @@ export const debounce = <T extends (...args: any[]) => any>(
   };
 };
 
-// Throttle utility
+/**
+ * Throttle function
+ */
 export const throttle = <T extends (...args: any[]) => any>(
   func: T,
   limit: number
@@ -298,48 +102,215 @@ export const throttle = <T extends (...args: any[]) => any>(
   };
 };
 
-// Copy to clipboard
+/**
+ * Check if value is empty (null, undefined, empty string, empty array, empty object)
+ */
+export const isEmpty = (value: any): boolean => {
+  if (value == null) return true;
+  if (typeof value === 'string') return value.trim() === '';
+  if (Array.isArray(value)) return value.length === 0;
+  if (typeof value === 'object') return Object.keys(value).length === 0;
+  return false;
+};
+
+/**
+ * Deep clone object
+ */
+export const deepClone = <T>(obj: T): T => {
+  if (obj === null || typeof obj !== 'object') return obj;
+  if (obj instanceof Date) return new Date(obj.getTime()) as any;
+  if (obj instanceof Array) return obj.map(item => deepClone(item)) as any;
+  if (typeof obj === 'object') {
+    const clonedObj = {} as any;
+    for (const key in obj) {
+      if (obj.hasOwnProperty(key)) {
+        clonedObj[key] = deepClone(obj[key]);
+      }
+    }
+    return clonedObj;
+  }
+  return obj;
+};
+
+/**
+ * Generate UUID v4
+ */
+export const generateUUID = (): string => {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+};
+
+/**
+ * Validate email address
+ */
+export const isValidEmail = (email: string): boolean => {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  return emailRegex.test(email);
+};
+
+/**
+ * Validate wallet address (Ethereum format)
+ */
+export const isValidWalletAddress = (address: string): boolean => {
+  const addressRegex = /^0x[a-fA-F0-9]{40}$/;
+  return addressRegex.test(address);
+};
+
+/**
+ * Convert bytes to human readable format
+ */
+export const formatBytes = (bytes: number, decimals: number = 2): string => {
+  if (bytes === 0) return '0 Bytes';
+
+  const k = 1024;
+  const dm = decimals < 0 ? 0 : decimals;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
+
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+};
+
+/**
+ * Calculate percentage
+ */
+export const calculatePercentage = (value: number, total: number): number => {
+  if (total === 0) return 0;
+  return Math.round((value / total) * 100);
+};
+
+/**
+ * Sleep function for async operations
+ */
+export const sleep = (ms: number): Promise<void> => {
+  return new Promise(resolve => setTimeout(resolve, ms));
+};
+
+/**
+ * Retry function with exponential backoff
+ */
+export const retry = async <T>(
+  fn: () => Promise<T>,
+  retries: number = 3,
+  delay: number = 1000
+): Promise<T> => {
+  try {
+    return await fn();
+  } catch (error) {
+    if (retries > 0) {
+      await sleep(delay);
+      return retry(fn, retries - 1, delay * 2);
+    }
+    throw error;
+  }
+};
+
+/**
+ * Copy text to clipboard
+ */
 export const copyToClipboard = async (text: string): Promise<boolean> => {
   try {
     await navigator.clipboard.writeText(text);
     return true;
   } catch (error) {
-    console.error('Failed to copy to clipboard:', error);
-    return false;
+    // Fallback for older browsers
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    document.body.appendChild(textArea);
+    textArea.select();
+    try {
+      document.execCommand('copy');
+      document.body.removeChild(textArea);
+      return true;
+    } catch (fallbackError) {
+      document.body.removeChild(textArea);
+      return false;
+    }
   }
 };
 
-// Download file
-export const downloadFile = (content: string, filename: string, type = 'text/plain'): void => {
-  const blob = new Blob([content], { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+/**
+ * Get file extension from filename
+ */
+export const getFileExtension = (filename: string): string => {
+  return filename.slice((filename.lastIndexOf('.') - 1 >>> 0) + 2);
 };
 
-// Color utilities
-export const hexToRgb = (hex: string): { r: number; g: number; b: number } | null => {
-  const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
-  return result ? {
-    r: parseInt(result[1], 16),
-    g: parseInt(result[2], 16),
-    b: parseInt(result[3], 16),
-  } : null;
+/**
+ * Sanitize filename for safe storage
+ */
+export const sanitizeFilename = (filename: string): string => {
+  return filename.replace(/[^a-z0-9.-]/gi, '_').toLowerCase();
 };
 
-export const rgbToHex = (r: number, g: number, b: number): string => {
-  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+/**
+ * Generate color from string (for avatars, etc.)
+ */
+export const generateColorFromString = (str: string): string => {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  const color = Math.abs(hash).toString(16).substring(0, 6);
+  return `#${color.padStart(6, '0')}`;
 };
 
-export const getContrastColor = (hexColor: string): string => {
-  const rgb = hexToRgb(hexColor);
-  if (!rgb) return '#000000';
-  
-  const brightness = (rgb.r * 299 + rgb.g * 587 + rgb.b * 114) / 1000;
-  return brightness > 128 ? '#000000' : '#FFFFFF';
+/**
+ * Format IPFS hash to URL
+ */
+export const formatIPFSUrl = (hash: string, gateway: string = 'https://ipfs.io/ipfs/'): string => {
+  if (hash.startsWith('ipfs://')) {
+    return hash.replace('ipfs://', gateway);
+  }
+  return `${gateway}${hash}`;
+};
+
+/**
+ * Check if device is mobile
+ */
+export const isMobile = (): boolean => {
+  return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+};
+
+/**
+ * Get browser name
+ */
+export const getBrowserName = (): string => {
+  const userAgent = navigator.userAgent;
+  if (userAgent.indexOf('Chrome') > -1) return 'Chrome';
+  if (userAgent.indexOf('Firefox') > -1) return 'Firefox';
+  if (userAgent.indexOf('Safari') > -1) return 'Safari';
+  if (userAgent.indexOf('Edge') > -1) return 'Edge';
+  if (userAgent.indexOf('Opera') > -1) return 'Opera';
+  return 'Unknown';
+};
+
+export default {
+  formatCurrency,
+  formatNumber,
+  formatRelativeTime,
+  formatDate,
+  truncateText,
+  generateRandomString,
+  debounce,
+  throttle,
+  isEmpty,
+  deepClone,
+  generateUUID,
+  isValidEmail,
+  isValidWalletAddress,
+  formatBytes,
+  calculatePercentage,
+  sleep,
+  retry,
+  copyToClipboard,
+  getFileExtension,
+  sanitizeFilename,
+  generateColorFromString,
+  formatIPFSUrl,
+  isMobile,
+  getBrowserName,
 };
