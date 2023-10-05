@@ -1,388 +1,295 @@
+const Web3 = require('web3');
 const { ethers } = require('ethers');
 const logger = require('../utils/logger');
 
 class BlockchainService {
   constructor() {
-    this.provider = new ethers.JsonRpcProvider(
-      process.env.RPC_URL || 'http://localhost:8545'
-    );
-    this.chainId = process.env.CHAIN_ID || '31337'; // Local hardhat
-    
-    // Contract ABIs (simplified for demo)
-    this.contractABIs = {
-      DigitalIdentity: require('../../contracts/abis/DigitalIdentity.json'),
-      MetaverseAssets: require('../../contracts/abis/MetaverseAssets.json'),
-      NFTMarketplace: require('../../contracts/abis/NFTMarketplace.json'),
-      MetaverseDAO: require('../../contracts/abis/MetaverseDAO.json')
-    };
-    
-    this.contractAddresses = {
-      DigitalIdentity: process.env.DIGITAL_IDENTITY_ADDRESS,
-      MetaverseAssets: process.env.METAVERSE_ASSETS_ADDRESS,
-      NFTMarketplace: process.env.NFT_MARKETPLACE_ADDRESS,
-      MetaverseDAO: process.env.METAVERSE_DAO_ADDRESS
-    };
-    
+    this.providers = {};
     this.contracts = {};
-    this.initializeContracts();
+    this.initializeProviders();
   }
 
-  /**
-   * Initialize contract instances
-   */
-  initializeContracts() {
-    try {
-      Object.keys(this.contractABIs).forEach(contractName => {
-        const address = this.contractAddresses[contractName];
-        if (address) {
-          this.contracts[contractName] = new ethers.Contract(
-            address,
-            this.contractABIs[contractName],
-            this.provider
-          );
-          logger.info(`${contractName} contract initialized at ${address}`);
-        }
-      });
-    } catch (error) {
-      logger.error('Contract initialization error:', error);
+  initializeProviders() {
+    // Initialize providers for different networks
+    const networks = {
+      ethereum: process.env.ETHEREUM_RPC_URL,
+      sepolia: process.env.SEPOLIA_RPC_URL,
+      polygon: process.env.POLYGON_RPC_URL,
+      bsc: process.env.BSC_RPC_URL,
+    };
+
+    Object.entries(networks).forEach(([network, rpcUrl]) => {
+      if (rpcUrl) {
+        this.providers[network] = new ethers.providers.JsonRpcProvider(rpcUrl);
+        logger.info(`Initialized ${network} provider`);
+      }
+    });
+  }
+
+  async getProvider(network = 'ethereum') {
+    const provider = this.providers[network];
+    if (!provider) {
+      throw new Error(`Provider for ${network} not configured`);
     }
+    return provider;
   }
 
-  /**
-   * Get contract instance
-   * @param {string} contractName - Name of the contract
-   * @returns {Contract} Contract instance
-   */
-  getContract(contractName) {
-    if (!this.contracts[contractName]) {
-      throw new Error(`Contract ${contractName} not found or not initialized`);
+  async getSigner(network = 'ethereum', privateKey = null) {
+    const provider = await this.getProvider(network);
+    if (privateKey) {
+      return new ethers.Wallet(privateKey, provider);
     }
-    return this.contracts[contractName];
+    throw new Error('Private key required for signer');
   }
 
-  /**
-   * Get wallet instance
-   * @param {string} privateKey - Private key
-   * @returns {Wallet} Wallet instance
-   */
-  getWallet(privateKey) {
-    return new ethers.Wallet(privateKey, this.provider);
+  async getContract(contractName, network = 'ethereum', address = null) {
+    const contractKey = `${contractName}_${network}`;
+    
+    if (this.contracts[contractKey]) {
+      return this.contracts[contractKey];
+    }
+
+    const provider = await this.getProvider(network);
+    const contractAddress = address || process.env[`${contractName.toUpperCase()}_CONTRACT_ADDRESS`];
+    
+    if (!contractAddress) {
+      throw new Error(`Contract address for ${contractName} not configured`);
+    }
+
+    // Load contract ABI
+    const contractABI = await this.loadContractABI(contractName);
+    
+    const contract = new ethers.Contract(contractAddress, contractABI, provider);
+    this.contracts[contractKey] = contract;
+    
+    return contract;
   }
 
-  /**
-   * Create digital identity
-   * @param {string} walletAddress - User's wallet address
-   * @param {string} username - Username
-   * @param {string} avatarHash - IPFS hash for avatar
-   * @param {string} metadataHash - IPFS hash for metadata
-   * @returns {Object} Transaction result
-   */
-  async createDigitalIdentity(walletAddress, username, avatarHash, metadataHash) {
+  async loadContractABI(contractName) {
     try {
-      const contract = this.getContract('DigitalIdentity');
-      
-      // For demo purposes, we'll simulate the transaction
-      const tx = await contract.createIdentity.populateTransaction(
-        username,
-        avatarHash,
-        metadataHash
-      );
-      
-      logger.info(`Digital identity creation initiated for ${username}`);
-      
-      return {
-        success: true,
-        transaction: tx,
-        message: 'Digital identity creation initiated'
-      };
+      const fs = require('fs').promises;
+      const path = require('path');
+      const abiPath = path.join(__dirname, '../../contracts/build/contracts', `${contractName}.json`);
+      const contractData = await fs.readFile(abiPath, 'utf8');
+      const parsedData = JSON.parse(contractData);
+      return parsedData.abi;
     } catch (error) {
-      logger.error('Create digital identity error:', error);
+      logger.error(`Failed to load ABI for ${contractName}:`, error);
       throw error;
     }
   }
 
-  /**
-   * Mint NFT asset
-   * @param {string} to - Recipient address
-   * @param {Object} assetData - Asset data
-   * @returns {Object} Transaction result
-   */
-  async mintAsset(to, assetData) {
+  async createDigitalIdentity(userAddress, username, metadataURI, network = 'ethereum') {
     try {
-      const contract = this.getContract('MetaverseAssets');
-      
-      const tx = await contract.mintAsset.populateTransaction(
-        to,
-        assetData.type, // AssetType enum
-        assetData.name,
-        assetData.description,
-        assetData.metadataHash,
-        assetData.rarity,
-        assetData.value,
-        assetData.isTradeable
-      );
-      
-      logger.info(`Asset minting initiated for ${assetData.name}`);
-      
-      return {
-        success: true,
-        transaction: tx,
-        message: 'Asset minting initiated'
-      };
+      const contract = await this.getContract('DigitalIdentity', network);
+      const signer = await this.getSigner(network, process.env.PRIVATE_KEY);
+      const contractWithSigner = contract.connect(signer);
+
+      const tx = await contractWithSigner.createIdentity(username, metadataURI);
+      const receipt = await tx.wait();
+
+      logger.info(`Digital identity created for ${userAddress}:`, receipt);
+      return receipt;
     } catch (error) {
-      logger.error('Mint asset error:', error);
+      logger.error('Failed to create digital identity:', error);
       throw error;
     }
   }
 
-  /**
-   * List asset for sale
-   * @param {string} nftContract - NFT contract address
-   * @param {number} tokenId - Token ID
-   * @param {string} price - Sale price in wei
-   * @returns {Object} Transaction result
-   */
-  async listAssetForSale(nftContract, tokenId, price) {
+  async createAsset(assetType, name, description, tokenURI, isTradable, network = 'ethereum') {
     try {
-      const contract = this.getContract('NFTMarketplace');
-      
-      const tx = await contract.listItem.populateTransaction(
+      const contract = await this.getContract('MetaverseAssets', network);
+      const signer = await this.getSigner(network, process.env.PRIVATE_KEY);
+      const contractWithSigner = contract.connect(signer);
+
+      const tx = await contractWithSigner.createAsset(
+        assetType,
+        name,
+        description,
+        tokenURI,
+        isTradable
+      );
+      const receipt = await tx.wait();
+
+      logger.info(`Asset created: ${name}:`, receipt);
+      return receipt;
+    } catch (error) {
+      logger.error('Failed to create asset:', error);
+      throw error;
+    }
+  }
+
+  async listNFT(nftContract, tokenId, price, isERC20, paymentToken, network = 'ethereum') {
+    try {
+      const marketplace = await this.getContract('NFTMarketplace', network);
+      const signer = await this.getSigner(network, process.env.PRIVATE_KEY);
+      const contractWithSigner = marketplace.connect(signer);
+
+      const tx = await contractWithSigner.listItem(
         nftContract,
         tokenId,
-        price
+        price,
+        isERC20,
+        paymentToken
       );
-      
-      logger.info(`Asset listing initiated for token ${tokenId}`);
-      
-      return {
-        success: true,
-        transaction: tx,
-        message: 'Asset listing initiated'
-      };
+      const receipt = await tx.wait();
+
+      logger.info(`NFT listed: ${tokenId}:`, receipt);
+      return receipt;
     } catch (error) {
-      logger.error('List asset error:', error);
+      logger.error('Failed to list NFT:', error);
       throw error;
     }
   }
 
-  /**
-   * Buy asset
-   * @param {number} itemId - Market item ID
-   * @param {string} price - Purchase price in wei
-   * @returns {Object} Transaction result
-   */
-  async buyAsset(itemId, price) {
+  async createProposal(targets, values, calldatas, description, network = 'ethereum') {
     try {
-      const contract = this.getContract('NFTMarketplace');
-      
-      const tx = await contract.buyItem.populateTransaction(itemId, {
-        value: price
-      });
-      
-      logger.info(`Asset purchase initiated for item ${itemId}`);
-      
-      return {
-        success: true,
-        transaction: tx,
-        message: 'Asset purchase initiated'
-      };
+      const dao = await this.getContract('MetaverseDAO', network);
+      const signer = await this.getSigner(network, process.env.PRIVATE_KEY);
+      const contractWithSigner = dao.connect(signer);
+
+      const tx = await contractWithSigner.propose(targets, values, calldatas, description);
+      const receipt = await tx.wait();
+
+      logger.info(`Proposal created:`, receipt);
+      return receipt;
     } catch (error) {
-      logger.error('Buy asset error:', error);
+      logger.error('Failed to create proposal:', error);
       throw error;
     }
   }
 
-  /**
-   * Create auction
-   * @param {string} nftContract - NFT contract address
-   * @param {number} tokenId - Token ID
-   * @param {string} startingBid - Starting bid in wei
-   * @param {number} duration - Duration in seconds
-   * @returns {Object} Transaction result
-   */
-  async createAuction(nftContract, tokenId, startingBid, duration) {
+  async vote(proposalId, support, network = 'ethereum') {
     try {
-      const contract = this.getContract('NFTMarketplace');
-      
-      const tx = await contract.createAuction.populateTransaction(
-        nftContract,
-        tokenId,
-        startingBid,
-        duration
+      const dao = await this.getContract('MetaverseDAO', network);
+      const signer = await this.getSigner(network, process.env.PRIVATE_KEY);
+      const contractWithSigner = dao.connect(signer);
+
+      const tx = await contractWithSigner.vote(proposalId, support);
+      const receipt = await tx.wait();
+
+      logger.info(`Vote cast for proposal ${proposalId}:`, receipt);
+      return receipt;
+    } catch (error) {
+      logger.error('Failed to vote:', error);
+      throw error;
+    }
+  }
+
+  async getBalance(address, network = 'ethereum') {
+    try {
+      const provider = await this.getProvider(network);
+      const balance = await provider.getBalance(address);
+      return ethers.utils.formatEther(balance);
+    } catch (error) {
+      logger.error('Failed to get balance:', error);
+      throw error;
+    }
+  }
+
+  async getTokenBalance(tokenAddress, userAddress, network = 'ethereum') {
+    try {
+      const provider = await this.getProvider(network);
+      const tokenContract = new ethers.Contract(
+        tokenAddress,
+        ['function balanceOf(address) view returns (uint256)'],
+        provider
       );
-      
-      logger.info(`Auction creation initiated for token ${tokenId}`);
-      
-      return {
-        success: true,
-        transaction: tx,
-        message: 'Auction creation initiated'
-      };
+      const balance = await tokenContract.balanceOf(userAddress);
+      return balance.toString();
     } catch (error) {
-      logger.error('Create auction error:', error);
+      logger.error('Failed to get token balance:', error);
       throw error;
     }
   }
 
-  /**
-   * Place bid on auction
-   * @param {number} auctionId - Auction ID
-   * @param {string} bidAmount - Bid amount in wei
-   * @returns {Object} Transaction result
-   */
-  async placeBid(auctionId, bidAmount) {
+  async estimateGas(contract, method, params, network = 'ethereum') {
     try {
-      const contract = this.getContract('NFTMarketplace');
-      
-      const tx = await contract.placeBid.populateTransaction(auctionId, {
-        value: bidAmount
-      });
-      
-      logger.info(`Bid placed on auction ${auctionId}`);
-      
-      return {
-        success: true,
-        transaction: tx,
-        message: 'Bid placed successfully'
-      };
+      const provider = await this.getProvider(network);
+      const gasEstimate = await contract.estimateGas[method](...params);
+      return gasEstimate;
     } catch (error) {
-      logger.error('Place bid error:', error);
+      logger.error('Failed to estimate gas:', error);
       throw error;
     }
   }
 
-  /**
-   * Get user's digital identity
-   * @param {string} walletAddress - Wallet address
-   * @returns {Object} Identity data
-   */
-  async getDigitalIdentity(walletAddress) {
+  async waitForTransaction(txHash, network = 'ethereum') {
     try {
-      const contract = this.getContract('DigitalIdentity');
-      
-      const identity = await contract.getIdentityByAddress(walletAddress);
-      
-      return {
-        id: identity.id.toString(),
-        owner: identity.owner,
-        username: identity.username,
-        avatarHash: identity.avatarHash,
-        metadataHash: identity.metadataHash,
-        isActive: identity.isActive,
-        createdAt: new Date(identity.createdAt * 1000),
-        lastUpdated: new Date(identity.lastUpdated * 1000)
-      };
+      const provider = await this.getProvider(network);
+      const receipt = await provider.waitForTransaction(txHash);
+      return receipt;
     } catch (error) {
-      logger.error('Get digital identity error:', error);
+      logger.error('Failed to wait for transaction:', error);
       throw error;
     }
   }
 
-  /**
-   * Get asset details
-   * @param {number} tokenId - Token ID
-   * @returns {Object} Asset data
-   */
-  async getAssetDetails(tokenId) {
+  async getTransactionReceipt(txHash, network = 'ethereum') {
     try {
-      const contract = this.getContract('MetaverseAssets');
-      
-      const asset = await contract.getAsset(tokenId);
-      
-      return {
-        tokenId: asset.tokenId.toString(),
-        assetType: asset.assetType,
-        creator: asset.creator,
-        name: asset.name,
-        description: asset.description,
-        metadataHash: asset.metadataHash,
-        rarity: asset.rarity.toString(),
-        value: asset.value.toString(),
-        isTradeable: asset.isTradeable,
-        createdAt: new Date(asset.createdAt * 1000)
-      };
+      const provider = await this.getProvider(network);
+      const receipt = await provider.getTransactionReceipt(txHash);
+      return receipt;
     } catch (error) {
-      logger.error('Get asset details error:', error);
+      logger.error('Failed to get transaction receipt:', error);
       throw error;
     }
   }
 
-  /**
-   * Get market item details
-   * @param {number} itemId - Market item ID
-   * @returns {Object} Market item data
-   */
-  async getMarketItem(itemId) {
+  // Event listening methods
+  async listenToEvents(contractName, eventName, callback, network = 'ethereum') {
     try {
-      const contract = this.getContract('NFTMarketplace');
-      
-      const item = await contract.getMarketItem(itemId);
-      
-      return {
-        itemId: item.itemId.toString(),
-        nftContract: item.nftContract,
-        tokenId: item.tokenId.toString(),
-        seller: item.seller,
-        buyer: item.buyer,
-        price: item.price.toString(),
-        isActive: item.isActive,
-        createdAt: new Date(item.createdAt * 1000),
-        soldAt: item.soldAt > 0 ? new Date(item.soldAt * 1000) : null
-      };
+      const contract = await this.getContract(contractName, network);
+      contract.on(eventName, callback);
+      logger.info(`Listening to ${eventName} events on ${contractName}`);
     } catch (error) {
-      logger.error('Get market item error:', error);
+      logger.error('Failed to listen to events:', error);
       throw error;
     }
   }
 
-  /**
-   * Get network information
-   * @returns {Object} Network info
-   */
-  async getNetworkInfo() {
+  async stopListeningToEvents(contractName, eventName, network = 'ethereum') {
     try {
-      const network = await this.provider.getNetwork();
-      const blockNumber = await this.provider.getBlockNumber();
-      
-      return {
-        name: network.name,
-        chainId: network.chainId.toString(),
-        blockNumber,
-        rpcUrl: this.provider.connection.url
-      };
+      const contract = await this.getContract(contractName, network);
+      contract.removeAllListeners(eventName);
+      logger.info(`Stopped listening to ${eventName} events on ${contractName}`);
     } catch (error) {
-      logger.error('Get network info error:', error);
+      logger.error('Failed to stop listening to events:', error);
       throw error;
     }
   }
 
-  /**
-   * Estimate gas for transaction
-   * @param {Object} transaction - Transaction object
-   * @returns {string} Gas estimate
-   */
-  async estimateGas(transaction) {
-    try {
-      const gasEstimate = await this.provider.estimateGas(transaction);
-      return gasEstimate.toString();
-    } catch (error) {
-      logger.error('Gas estimation error:', error);
-      throw error;
-    }
+  // Utility methods
+  isValidAddress(address) {
+    return ethers.utils.isAddress(address);
   }
 
-  /**
-   * Get current gas price
-   * @returns {string} Gas price in wei
-   */
-  async getGasPrice() {
-    try {
-      const feeData = await this.provider.getFeeData();
-      return feeData.gasPrice?.toString() || '0';
-    } catch (error) {
-      logger.error('Get gas price error:', error);
-      throw error;
-    }
+  formatEther(wei) {
+    return ethers.utils.formatEther(wei);
+  }
+
+  parseEther(ether) {
+    return ethers.utils.parseEther(ether);
+  }
+
+  formatUnits(value, decimals = 18) {
+    return ethers.utils.formatUnits(value, decimals);
+  }
+
+  parseUnits(value, decimals = 18) {
+    return ethers.utils.parseUnits(value, decimals);
+  }
+
+  keccak256(data) {
+    return ethers.utils.keccak256(ethers.utils.toUtf8Bytes(data));
+  }
+
+  toUtf8Bytes(str) {
+    return ethers.utils.toUtf8Bytes(str);
+  }
+
+  fromUtf8Bytes(bytes) {
+    return ethers.utils.toUtf8String(bytes);
   }
 }
 
