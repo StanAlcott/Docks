@@ -13,7 +13,13 @@
     "build:frontend": "cd frontend && npm run build",
     "build:backend": "cd backend && npm run build",
     "deploy:contracts": "cd contracts && truffle migrate",
-    "compile:contracts": "cd contracts && truffle compile"
+    "compile:contracts": "cd contracts && truffle compile",
+    "lint": "npm run lint:backend && npm run lint:frontend",
+    "lint:backend": "cd backend && npm run lint",
+    "lint:frontend": "cd frontend && npm run lint",
+    "clean": "npm run clean:frontend && npm run clean:backend",
+    "clean:frontend": "cd frontend && rm -rf .next",
+    "clean:backend": "cd backend && rm -rf dist"
   },
   "keywords": [
     "metaverse",
