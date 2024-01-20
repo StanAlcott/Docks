@@ -2,116 +2,117 @@ const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const logger = require('../utils/logger');
 
-/**
- * Authentication middleware
- * Verifies JWT token and attaches user to request object
- */
+// Verify JWT token
 const authenticateToken = async (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
+    const authHeader = req.headers['authorization'];
     const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
 
     if (!token) {
       return res.status(401).json({
-        error: 'Unauthorized',
+        success: false,
         message: 'Access token required'
       });
     }
 
-    // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     
     // Get user from database
-    const user = await User.findById(decoded.id);
-    if (!user || !user.isActive) {
+    const user = await User.findById(decoded.id).select('-password');
+    if (!user) {
       return res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Invalid or expired token'
+        success: false,
+        message: 'User not found'
       });
     }
 
-    // Attach user to request
-    req.user = {
-      id: user._id,
-      walletAddress: user.walletAddress,
-      username: user.username,
-      avatar: user.avatar,
-      identity: user.identity,
-      role: user.role || 'user'
-    };
-
+    req.user = user;
     next();
   } catch (error) {
-    logger.error('Authentication middleware error:', error);
+    logger.error('Authentication error:', error);
     
     if (error.name === 'JsonWebTokenError') {
       return res.status(401).json({
-        error: 'Unauthorized',
+        success: false,
         message: 'Invalid token'
       });
     }
     
     if (error.name === 'TokenExpiredError') {
       return res.status(401).json({
-        error: 'Unauthorized',
+        success: false,
         message: 'Token expired'
       });
     }
 
     return res.status(500).json({
-      error: 'Internal Server Error',
+      success: false,
       message: 'Authentication failed'
     });
   }
 };
 
-/**
- * Optional authentication middleware
- * Similar to authenticateToken but doesn't require token
- */
-const optionalAuth = async (req, res, next) => {
+// Verify wallet signature
+const authenticateWallet = async (req, res, next) => {
   try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader && authHeader.split(' ')[1];
+    const { address, signature, message } = req.body;
 
-    if (token) {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      const user = await User.findById(decoded.id);
-      
-      if (user && user.isActive) {
-        req.user = {
-          id: user._id,
-          walletAddress: user.walletAddress,
-          username: user.username,
-          avatar: user.avatar,
-          identity: user.identity,
-          role: user.role || 'user'
-        };
-      }
+    if (!address || !signature || !message) {
+      return res.status(400).json({
+        success: false,
+        message: 'Address, signature, and message are required'
+      });
     }
 
+    // Verify signature
+    const ethers = require('ethers');
+    const recoveredAddress = ethers.utils.verifyMessage(message, signature);
+    
+    if (recoveredAddress.toLowerCase() !== address.toLowerCase()) {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid signature'
+      });
+    }
+
+    // Get or create user
+    let user = await User.findOne({ walletAddress: address.toLowerCase() });
+    if (!user) {
+      user = new User({
+        walletAddress: address.toLowerCase(),
+        username: `user_${address.slice(0, 8)}`,
+        roles: ['user']
+      });
+      await user.save();
+    }
+
+    req.user = user;
     next();
   } catch (error) {
-    // Ignore token errors for optional auth
-    next();
+    logger.error('Wallet authentication error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Wallet authentication failed'
+    });
   }
 };
 
-/**
- * Role-based authorization middleware
- */
+// Check user roles
 const authorize = (...roles) => {
   return (req, res, next) => {
     if (!req.user) {
       return res.status(401).json({
-        error: 'Unauthorized',
+        success: false,
         message: 'Authentication required'
       });
     }
 
-    if (!roles.includes(req.user.role)) {
+    const userRoles = req.user.roles || [];
+    const hasRole = roles.some(role => userRoles.includes(role));
+
+    if (!hasRole) {
       return res.status(403).json({
-        error: 'Forbidden',
+        success: false,
         message: 'Insufficient permissions'
       });
     }
@@ -120,90 +121,8 @@ const authorize = (...roles) => {
   };
 };
 
-/**
- * Resource ownership middleware
- * Checks if user owns the resource
- */
-const checkOwnership = (resourceModel, resourceIdParam = 'id', userIdField = 'owner') => {
-  return async (req, res, next) => {
-    try {
-      const resourceId = req.params[resourceIdParam];
-      const userId = req.user.id;
-
-      const resource = await resourceModel.findById(resourceId);
-      if (!resource) {
-        return res.status(404).json({
-          error: 'Not Found',
-          message: 'Resource not found'
-        });
-      }
-
-      // Check ownership
-      const ownerId = resource[userIdField];
-      if (!ownerId || ownerId.toString() !== userId) {
-        return res.status(403).json({
-          error: 'Forbidden',
-          message: 'You can only access your own resources'
-        });
-      }
-
-      req.resource = resource;
-      next();
-    } catch (error) {
-      logger.error('Ownership check error:', error);
-      res.status(500).json({
-        error: 'Internal Server Error',
-        message: 'Ownership verification failed'
-      });
-    }
-  };
-};
-
-/**
- * Resource access middleware
- * Checks if user can access the resource (owner or creator)
- */
-const checkAccess = (resourceModel, resourceIdParam = 'id') => {
-  return async (req, res, next) => {
-    try {
-      const resourceId = req.params[resourceIdParam];
-      const userId = req.user.id;
-
-      const resource = await resourceModel.findById(resourceId);
-      if (!resource) {
-        return res.status(404).json({
-          error: 'Not Found',
-          message: 'Resource not found'
-        });
-      }
-
-      // Check access (owner or creator)
-      const isOwner = resource.owner && resource.owner.toString() === userId;
-      const isCreator = resource.creator && resource.creator.toString() === userId;
-
-      if (!isOwner && !isCreator) {
-        return res.status(403).json({
-          error: 'Forbidden',
-          message: 'You can only access resources you own or created'
-        });
-      }
-
-      req.resource = resource;
-      next();
-    } catch (error) {
-      logger.error('Access check error:', error);
-      res.status(500).json({
-        error: 'Internal Server Error',
-        message: 'Access verification failed'
-      });
-    }
-  };
-};
-
-/**
- * Rate limiting middleware
- */
-const createRateLimit = (windowMs = 15 * 60 * 1000, max = 100) => {
+// Rate limiting middleware
+const rateLimit = (windowMs = 15 * 60 * 1000, maxRequests = 100) => {
   const requests = new Map();
 
   return (req, res, next) => {
@@ -211,7 +130,7 @@ const createRateLimit = (windowMs = 15 * 60 * 1000, max = 100) => {
     const now = Date.now();
     const windowStart = now - windowMs;
 
-    // Clean up old entries
+    // Clean old entries
     for (const [ip, timestamps] of requests.entries()) {
       const validTimestamps = timestamps.filter(timestamp => timestamp > windowStart);
       if (validTimestamps.length === 0) {
@@ -222,67 +141,160 @@ const createRateLimit = (windowMs = 15 * 60 * 1000, max = 100) => {
     }
 
     // Check current IP
-    const ipRequests = requests.get(key) || [];
-    const recentRequests = ipRequests.filter(timestamp => timestamp > windowStart);
+    const userRequests = requests.get(key) || [];
+    const validRequests = userRequests.filter(timestamp => timestamp > windowStart);
 
-    if (recentRequests.length >= max) {
+    if (validRequests.length >= maxRequests) {
       return res.status(429).json({
-        error: 'Too Many Requests',
-        message: 'Rate limit exceeded. Please try again later.'
+        success: false,
+        message: 'Too many requests, please try again later',
+        retryAfter: Math.ceil(windowMs / 1000)
       });
     }
 
-    // Add current request
-    recentRequests.push(now);
-    requests.set(key, recentRequests);
+    validRequests.push(now);
+    requests.set(key, validRequests);
 
     next();
   };
 };
 
-/**
- * Validation middleware
- */
-const validateRequest = (schema, property = 'body') => {
+// Validate request body
+const validateRequest = (schema) => {
   return (req, res, next) => {
-    try {
-      const { error, value } = schema.validate(req[property], { abortEarly: false });
-      
-      if (error) {
-        const errors = error.details.map(detail => ({
+    const { error } = schema.validate(req.body);
+    if (error) {
+      return res.status(400).json({
+        success: false,
+        message: 'Validation error',
+        errors: error.details.map(detail => ({
           field: detail.path.join('.'),
           message: detail.message
-        }));
+        }))
+      });
+    }
+    next();
+  };
+};
 
-        return res.status(400).json({
-          error: 'Validation Error',
-          details: errors
+// Check if user owns resource
+const checkOwnership = (resourceModel, paramName = 'id') => {
+  return async (req, res, next) => {
+    try {
+      const resourceId = req.params[paramName];
+      const resource = await resourceModel.findById(resourceId);
+
+      if (!resource) {
+        return res.status(404).json({
+          success: false,
+          message: 'Resource not found'
         });
       }
 
-      req[property] = value;
+      // Check if user owns the resource or is admin
+      if (resource.owner && resource.owner.toString() !== req.user._id.toString() && 
+          !req.user.roles.includes('admin')) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to access this resource'
+        });
+      }
+
+      req.resource = resource;
       next();
     } catch (error) {
-      logger.error('Validation middleware error:', error);
-      res.status(500).json({
-        error: 'Internal Server Error',
-        message: 'Validation failed'
+      logger.error('Ownership check error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to verify ownership'
       });
     }
   };
 };
 
-/**
- * CORS middleware
- */
+// Check if user can access resource
+const checkAccess = (resourceModel, paramName = 'id') => {
+  return async (req, res, next) => {
+    try {
+      const resourceId = req.params[paramName];
+      const resource = await resourceModel.findById(resourceId);
+
+      if (!resource) {
+        return res.status(404).json({
+          success: false,
+          message: 'Resource not found'
+        });
+      }
+
+      // Check if resource is public or user has access
+      if (resource.isPublic || 
+          (resource.owner && resource.owner.toString() === req.user._id.toString()) ||
+          req.user.roles.includes('admin')) {
+        req.resource = resource;
+        next();
+      } else {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have access to this resource'
+        });
+      }
+    } catch (error) {
+      logger.error('Access check error:', error);
+      return res.status(500).json({
+        success: false,
+        message: 'Failed to verify access'
+      });
+    }
+  };
+};
+
+// Optional authentication (doesn't fail if no token)
+const optionalAuth = async (req, res, next) => {
+  try {
+    const authHeader = req.headers['authorization'];
+    const token = authHeader && authHeader.split(' ')[1];
+
+    if (token) {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const user = await User.findById(decoded.id).select('-password');
+      if (user) {
+        req.user = user;
+      }
+    }
+
+    next();
+  } catch (error) {
+    // Continue without authentication
+    next();
+  }
+};
+
+// Check API key
+const authenticateApiKey = (req, res, next) => {
+  const apiKey = req.headers['x-api-key'];
+  
+  if (!apiKey) {
+    return res.status(401).json({
+      success: false,
+      message: 'API key required'
+    });
+  }
+
+  if (apiKey !== process.env.API_KEY) {
+    return res.status(401).json({
+      success: false,
+      message: 'Invalid API key'
+    });
+  }
+
+  next();
+};
+
+// CORS middleware
 const corsOptions = {
   origin: function (origin, callback) {
-    const allowedOrigins = [
-      'http://localhost:3001',
-      'http://localhost:3000',
-      process.env.FRONTEND_URL
-    ].filter(Boolean);
-
+    const allowedOrigins = process.env.CORS_ORIGINS?.split(',') || ['http://localhost:3000'];
+    
     if (!origin || allowedOrigins.includes(origin)) {
       callback(null, true);
     } else {
@@ -293,42 +305,15 @@ const corsOptions = {
   optionsSuccessStatus: 200
 };
 
-/**
- * Request logging middleware
- */
-const requestLogger = (req, res, next) => {
-  const start = Date.now();
-  
-  res.on('finish', () => {
-    const duration = Date.now() - start;
-    const logData = {
-      method: req.method,
-      url: req.url,
-      status: res.statusCode,
-      duration: `${duration}ms`,
-      ip: req.ip,
-      userAgent: req.get('User-Agent'),
-      userId: req.user?.id
-    };
-
-    if (res.statusCode >= 400) {
-      logger.warn('HTTP Request', logData);
-    } else {
-      logger.info('HTTP Request', logData);
-    }
-  });
-
-  next();
-};
-
 module.exports = {
   authenticateToken,
-  optionalAuth,
+  authenticateWallet,
   authorize,
+  rateLimit,
+  validateRequest,
   checkOwnership,
   checkAccess,
-  createRateLimit,
-  validateRequest,
-  corsOptions,
-  requestLogger
+  optionalAuth,
+  authenticateApiKey,
+  corsOptions
 };
